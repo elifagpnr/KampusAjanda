@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "682572856206",
+    "project_id": "kampusajanda",
+    "storage_bucket": "kampusajanda.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:682572856206:android:f71df2b8bde258a4dc42df",
+        "android_client_info": {
+          "package_name": "edu.yildiz.kampus_ajanda"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB21bohUrtzndWiRfCKQYlJN9canvNvBV0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
