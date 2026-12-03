@@ -7,8 +7,6 @@ import '../../features/auth/view/login_view.dart';
 import '../../features/auth/view/register_view.dart';
 import '../../features/auth/view/welcome_view.dart';
 import '../../features/calendar/view/calendar_view.dart';
-import '../../features/club/view/club_activate_view.dart';
-import '../../features/club/view/club_admins_view.dart';
 import '../../features/club/view/club_panel_view.dart';
 import '../../features/club/view/create_event_view.dart';
 import '../../features/club/view/my_events_view.dart';
@@ -18,6 +16,7 @@ import '../../features/onboarding/view/interests_view.dart';
 import '../../features/onboarding/view/schedule_view.dart';
 import '../../features/profile/view/profile_view.dart';
 import 'app_shell.dart';
+import 'club_shell.dart';
 
 /// Bütün ekran adresleri tek yerde. Ekranlar arası geçişte
 /// context.go(AppRoutes.forYou) gibi bunları kullanın, adresi elle yazmayın.
@@ -32,11 +31,11 @@ class AppRoutes {
   static const forYou = '/for-you'; // 06 (alt menü 1)
   static const calendar = '/calendar'; // 08 (alt menü 2)
   static const profile = '/profile'; // 09 (alt menü 3)
-  static const clubActivate = '/club/activate'; // 09.1
-  static const clubPanel = '/club/panel'; // 10
-  static const clubAdmins = '/club/admins'; // 10.1
+  static const clubPanel = '/club/panel'; // 10 (kulüp alt menüsü 1)
   static const createEvent = '/club/create-event'; // 11
-  static const myEvents = '/club/my-events'; // 12
+  static const myEvents = '/club/my-events'; // 12 (kulüp alt menüsü 2)
+  // 09.1 ve 10.1 ayrı adres değil, alttan açılan pencere (bottom sheet):
+  // ClubActivateSheet.show(context) ve ClubAdminsSheet.show(context)
 
   /// 07 / 07.1: etkinlik detayı. Kullanım: context.push(AppRoutes.event('abc123'))
   static String event(String id) => '/event/$id';
@@ -110,12 +109,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             EventDetailView(eventId: state.pathParameters['id']!),
       ),
 
-      // --- Kulüp ekranları (09.1, 10, 10.1, 11, 12) ---
-      GoRoute(path: AppRoutes.clubActivate, builder: (context, state) => const ClubActivateView()),
-      GoRoute(path: AppRoutes.clubPanel, builder: (context, state) => const ClubPanelView()),
-      GoRoute(path: AppRoutes.clubAdmins, builder: (context, state) => const ClubAdminsView()),
+      // --- Kulüp ekranları: alt menü Panel (10) / Etkinlikler (12) ---
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            ClubShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(path: AppRoutes.clubPanel, builder: (context, state) => const ClubPanelView()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: AppRoutes.myEvents, builder: (context, state) => const MyEventsView()),
+          ]),
+        ],
+      ),
+
+      // --- Etkinlik oluşturma (11): kulüp menüsünün üstüne açılır ---
       GoRoute(path: AppRoutes.createEvent, builder: (context, state) => const CreateEventView()),
-      GoRoute(path: AppRoutes.myEvents, builder: (context, state) => const MyEventsView()),
     ],
   );
 });

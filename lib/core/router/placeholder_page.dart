@@ -42,3 +42,31 @@ class PlaceholderPage extends StatelessWidget {
     );
   }
 }
+
+/// Henüz yazılmamış alttan açılan pencereler (bottom sheet) için geçici içerik.
+class PlaceholderSheet extends StatelessWidget {
+  const PlaceholderSheet({super.key, required this.screen, required this.title});
+
+  final String screen;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('Ekran $screen · Bu pencere henüz yazılmadı.'),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+}

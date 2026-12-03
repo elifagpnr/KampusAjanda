@@ -9,6 +9,6 @@ class MyEventsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PlaceholderPage(screen: '12', title: 'Etkinliklerim');
+    return const PlaceholderPage(screen: '12', title: 'Etkinlikler');
   }
 }
