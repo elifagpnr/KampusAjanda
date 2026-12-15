@@ -314,23 +314,29 @@ class _CancelledCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.redBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.event_busy, color: AppColors.redText),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '"${event.title}" (${trDayMonth(event.startTime)}) kulüp tarafından iptal edildi.',
-              style: text.bodyMedium?.copyWith(color: AppColors.redText),
-            ),
+    // Dokununca detay açılır; orada "Takvimimden kaldır" ile kart kaldırılabilir.
+    return Material(
+      color: AppColors.redBg,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(AppRoutes.event(event.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              const Icon(Icons.event_busy, color: AppColors.redText),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '"${event.title}" (${trDayMonth(event.startTime)}) kulüp tarafından iptal edildi.',
+                  style: text.bodyMedium?.copyWith(color: AppColors.redText),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.redText),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
