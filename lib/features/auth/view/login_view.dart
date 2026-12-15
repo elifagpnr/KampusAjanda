@@ -125,7 +125,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       style: text.bodyMedium?.copyWith(color: Colors.white)),
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: Colors.white),
-                    onPressed: () => context.pushReplacement(AppRoutes.register),
+                    onPressed: () => context.go(AppRoutes.register),
                     child: const Text('Kayıt ol'),
                   ),
                 ],

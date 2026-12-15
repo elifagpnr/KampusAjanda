@@ -35,11 +35,13 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
     final formOk = _formKey.currentState!.validate();
     setState(() => _showTermsError = !_accepted);
     if (!formOk || !_accepted) return;
-
+    // Router'ı kayıttan ÖNCE alıyoruz: hesap açılınca ekran kapanabiliyor,
+    // ama router hâlâ çalıştığı için yine ekran 4'e geçebiliyoruz.
+    final router = GoRouter.of(context);
     final ok = await ref
         .read(registerViewModelProvider.notifier)
         .register(_name.text, _email.text, _password.text);
-    if (ok && mounted) context.go(AppRoutes.interests); // kayıt → ekran 4
+    if (ok) router.go(AppRoutes.interests); // kayıt → ekran 4
   }
 
   @override
@@ -50,7 +52,11 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(foregroundColor: Colors.white),
+      appBar: AppBar(
+        foregroundColor: Colors.white,
+        // Ekrana "go" ile gelindiği için geri oku kendimiz ekliyoruz.
+        leading: BackButton(onPressed: () => context.go(AppRoutes.welcome)),
+),
       body: AuthBackground(
         child: SafeArea(
           child: ListView(
