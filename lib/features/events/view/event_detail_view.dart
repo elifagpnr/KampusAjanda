@@ -5,10 +5,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/gradient_background.dart';
 import '../../../models/event.dart';
 import '../../../services/matching_service.dart';
+import '../repository/weather_providers.dart';
 import '../viewmodel/event_detail_view_model.dart';
 
 /// Ekran 07 / 07.1 / 07.2: Etkinlik Detayı (Zeynep)
-/// 07.1: açık hava etkinliğinde hava durumu satırı (WeatherRepository gelince dolacak).
+/// 07.1: açık hava etkinliğinde Open-Meteo'dan hava durumu.
 /// 07.2: katıldıktan sonra "✓ Katılıyorsun" + "Geri al".
 class EventDetailView extends ConsumerStatefulWidget {
   const EventDetailView({super.key, required this.eventId});
@@ -83,7 +84,7 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
                           style: text.bodyMedium),
                       if (event.isOutdoor) ...[
                         const SizedBox(height: 12),
-                        const _WeatherRow(), // 07.1
+                        _WeatherRow(time: event.startTime), // 07.1
                       ],
                       if (match != null) ...[
                         const SizedBox(height: 14),
@@ -232,13 +233,39 @@ class _WhyCard extends StatelessWidget {
   }
 }
 
-/// 07.1: açık hava etkinliği satırı. WeatherRepository (Open-Meteo) gelince
-/// "15°C · Yağmur ihtimali %10" gibi gerçek veri gösterecek.
-class _WeatherRow extends StatelessWidget {
-  const _WeatherRow();
+/// 07.1: açık hava etkinliğinde hava durumu: "16°C · Yağmur ihtimali %10".
+/// Tahmin yoksa (16 günden uzak ya da internet yok) hiçbir şey göstermez.
+class _WeatherRow extends ConsumerWidget {
+  const _WeatherRow({required this.time});
+
+  final DateTime time;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final weather = ref.watch(weatherForTimeProvider(time));
+    final text = Theme.of(context).textTheme;
+
+    return weather.when(
+      loading: () => _box(context, Icons.cloud_outlined, 'Hava durumu yükleniyor...'),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (w) {
+        if (w == null) return const SizedBox.shrink();
+        final icon = w.rainProbability >= 50
+            ? Icons.umbrella_outlined
+            : w.rainProbability >= 20
+                ? Icons.cloud_outlined
+                : Icons.wb_sunny_outlined;
+        return _box(
+          context,
+          icon,
+          '${w.temperature.round()}°C · Yağmur ihtimali %${w.rainProbability}',
+          style: text.bodyMedium,
+        );
+      },
+    );
+  }
+
+  Widget _box(BuildContext context, IconData icon, String label, {TextStyle? style}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -249,10 +276,9 @@ class _WeatherRow extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wb_sunny_outlined, size: 18, color: AppColors.navy),
+          Icon(icon, size: 18, color: AppColors.navy),
           const SizedBox(width: 8),
-          Text('Açık hava etkinliği · hava durumu yakında',
-              style: Theme.of(context).textTheme.bodySmall),
+          Text(label, style: style ?? Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );

@@ -2,9 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../models/course_slot.dart';
 import '../../../models/user_profile.dart';
 import '../../../services/matching_service.dart';
+import '../../onboarding/repository/schedule_providers.dart';
 import '../repository/event_providers.dart';
 
 /// Ekran 6'nın ViewModel'i (Zeynep): etkinlikleri, öğrencinin ders programını ve
@@ -17,8 +17,7 @@ final forYouFilterProvider = StateProvider<ForYouFilter>((ref) => ForYouFilter.t
 
 String? get _uid => FirebaseAuth.instance.currentUser?.uid;
 
-// GEÇİCİ: Elif'in AuthRepository / ScheduleRepository'si gelince
-// bu iki provider onlarınkiyle değiştirilecek.
+// GEÇİCİ: Elif'in profil okuması (ekran 9) gelince değiştirilebilir.
 final userProfileProvider = StreamProvider<UserProfile?>((ref) {
   final uid = _uid;
   if (uid == null) return Stream.value(null);
@@ -27,16 +26,10 @@ final userProfileProvider = StreamProvider<UserProfile?>((ref) {
       );
 });
 
-final myCoursesProvider = StreamProvider<List<CourseSlot>>((ref) {
-  final uid = _uid;
-  if (uid == null) return Stream.value(const []);
-  return FirebaseFirestore.instance
-      .collection('users')
-      .doc(uid)
-      .collection('courses')
-      .snapshots()
-      .map((snap) => snap.docs.map((d) => CourseSlot.fromJson(d.data())).toList());
-});
+// Ders programı artık Elif'in ScheduleRepository'sinden (Firestore + Hive):
+// internet yokken telefondaki kopya okunur. Eski adı korunuyor ki onu kullanan
+// ekranlar (6, 7) değişmesin.
+final myCoursesProvider = savedScheduleProvider;
 
 /// Ekranın gösterdiği hazır liste: puanlanmış, sıralanmış, çipe göre süzülmüş.
 final forYouProvider = Provider<AsyncValue<List<MatchResult>>>((ref) {

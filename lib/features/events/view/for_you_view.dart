@@ -10,6 +10,7 @@ import '../../../core/widgets/gradient_background.dart';
 import '../../../models/course_slot.dart';
 import '../../../services/matching_service.dart';
 import '../viewmodel/for_you_view_model.dart';
+import 'widgets/events_loading_view.dart';
 
 /// Ekran 06: Sana Uygun (Zeynep)
 class ForYouView extends ConsumerWidget {
@@ -72,13 +73,7 @@ class ForYouView extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               ...results.when(
-                // 06.3: Nisa'nın yükleniyor görünümü gelince buraya konacak.
-                loading: () => const [
-                  Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ],
+                loading: () => const [EventsLoadingView()], // 06.3 (Nisa)
                 // 06.2: Elif'in hata görünümü gelince buraya konacak.
                 error: (e, _) => [
                   Padding(
