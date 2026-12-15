@@ -10,9 +10,12 @@ import '../../../core/widgets/fit_badge.dart';
 import '../../../core/widgets/gradient_background.dart';
 import '../../../models/course_slot.dart';
 import '../../../services/matching_service.dart';
+import '../repository/event_providers.dart' show upcomingEventsProvider;
 import '../viewmodel/for_you_view_model.dart';
 import 'event_detail_view.dart';
+import 'widgets/events_error_view.dart';
 import 'widgets/events_loading_view.dart';
+import 'widgets/offline_banner.dart';
 
 /// Ekran 06: Sana Uygun (Zeynep)
 /// 13: geniş ekranda (tablet / yatay telefon) solda liste, sağda seçili etkinliğin detayı.
@@ -26,8 +29,47 @@ class ForYouView extends ConsumerStatefulWidget {
 class _ForYouViewState extends ConsumerState<ForYouView> {
   String? _selectedId; // geniş ekranda sağda açık olan etkinlik
 
+  /// Liste parça parça gösterilir: önce [_pageSize] kart; listenin sonuna gelince
+  /// kısa bir "yükleniyor" ve [_pageSize] kart daha.
+  static const _pageSize = 5;
+  int _visible = _pageSize;
+  bool _loadingMore = false;
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_loadMoreIfNearEnd);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Listenin en sonuna gelince sıradaki kartları ekle.
+  /// Kısa bekleme: kullanıcı yeni kartların geldiğini görsün (veri zaten telefonda).
+  void _loadMoreIfNearEnd() {
+    final total = ref.read(forYouProvider).valueOrNull?.length ?? 0;
+    if (_loadingMore || _visible >= total || _scroll.position.extentAfter > 40) return;
+    setState(() => _loadingMore = true);
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      setState(() {
+        _visible += _pageSize;
+        _loadingMore = false;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Filtre (Bugün / Bu hafta / Tümü) değişince liste yine ilk 8 kartla başlasın.
+    ref.listen(forYouFilterProvider, (_, __) => setState(() {
+          _visible = _pageSize;
+          _loadingMore = false;
+        }));
     final wide = isWideLayout(context);
     final list = _list(context, wide);
     if (!wide) return list;
@@ -65,8 +107,10 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
       body: GradientBackground(
         child: SafeArea(
           child: ListView(
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
+              const OfflineBanner(), // 06.1 (Elif): internet yokken üstte kırmızı bant
               Text(firstName.isEmpty ? 'Merhaba' : 'Merhaba, $firstName',
                   style: text.headlineMedium),
               Text('${_trDate(DateTime.now())} | Boş saatlerine göre sıralandı',
@@ -97,25 +141,14 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(child: Text('Sana en uygun etkinlikler', style: text.titleMedium)),
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(forYouFilterProvider.notifier).state = ForYouFilter.all,
-                    child: const Text('Tümünü gör'),
-                  ),
-                ],
-              ),
+              // "Tümünü gör" butonu kaldırıldı: üstteki "Tümü" çipiyle aynı işi yapıyordu.
+              Text('Sana en uygun etkinlikler', style: text.titleMedium),
               const SizedBox(height: 6),
               ...results.when(
                 loading: () => const [EventsLoadingView()], // 06.3 (Nisa)
-                // 06.2: Elif'in hata görünümü gelince buraya konacak.
+                // 06.2 (Elif): "Tekrar dene" etkinlikleri yeniden ister.
                 error: (e, _) => [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('Etkinlikler yüklenemedi.\n$e', textAlign: TextAlign.center),
-                  ),
+                  EventsErrorView(onRetry: () => ref.invalidate(upcomingEventsProvider)),
                 ],
                 data: (list) => list.isEmpty
                     ? [
@@ -126,7 +159,7 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                         ),
                       ]
                     : [
-                        for (final r in list)
+                        for (final r in list.take(_visible))
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: EventCard(
@@ -137,6 +170,24 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                               onTap: () => wide
                                   ? setState(() => _selectedId = r.event.id)
                                   : context.push(AppRoutes.event(r.event.id)),
+                            ),
+                          ),
+                        // Daha gösterilecek kart varsa: yükleniyorsa dönen işaret, değilse ipucu.
+                        if (_visible < list.length)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Center(
+                              child: _loadingMore
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                                    )
+                                  : Text(
+                                      '${list.length - _visible} etkinlik daha · aşağı kaydır',
+                                      style: text.bodySmall
+                                          ?.copyWith(color: AppColors.textSecondary),
+                                    ),
                             ),
                           ),
                       ],
@@ -165,14 +216,60 @@ String _trDate(DateTime d) {
 }
 
 /// Bugünün 09:00-18:00 arası şeridi: "Ders | BOŞ 12-14 | Ders | BOŞ 16+".
-class _DayStrip extends StatelessWidget {
+class _DayStrip extends StatefulWidget {
   const _DayStrip({required this.courses, required this.day});
 
   final List<CourseSlot> courses;
   final int day; // 1 = Pazartesi
 
   @override
+  State<_DayStrip> createState() => _DayStripState();
+}
+
+class _DayStripState extends State<_DayStrip> {
+  final _scroll = ScrollController();
+  bool _moreLeft = false; // solda gizli kısım var mı
+  bool _moreRight = false; // sağda gizli kısım var mı
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_updateArrows);
+    // İlk çizimden sonra: satır ekrandan taşıyor mu?
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateArrows());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _updateArrows() {
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    final left = p.pixels > 4;
+    final right = p.pixels < p.maxScrollExtent - 4;
+    if (left != _moreLeft || right != _moreRight) {
+      setState(() {
+        _moreLeft = left;
+        _moreRight = right;
+      });
+    }
+  }
+
+  /// Oka basınca o yöne yarım ekran kaydır.
+  void _nudge(double dir) => _scroll.animateTo(
+        (_scroll.offset + dir * _scroll.position.viewportDimension * 0.6)
+            .clamp(0, _scroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+
+  @override
   Widget build(BuildContext context) {
+    final courses = widget.courses;
+    final day = widget.day;
     final today = courses.where((c) => c.day == day).toList()
       ..sort((a, b) => a.startHour.compareTo(b.startHour));
 
@@ -188,35 +285,89 @@ class _DayStrip extends StatelessWidget {
     }
     if (cursor < 18) parts.add((cursor == 9 ? 'Bütün gün BOŞ' : 'BOŞ $cursor+', false, 18 - cursor));
 
-    return SizedBox(
-      height: 40,
-      child: Row(
-        children: [
-          for (final (label, isCourse, hours) in parts)
-            Expanded(
-              flex: hours,
-              child: Container(
-                margin: const EdgeInsets.only(right: 3),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isCourse ? AppColors.bgBlue : AppColors.card,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isCourse ? AppColors.navy.withValues(alpha: 0.25) : AppColors.border,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.navy,
-                        fontWeight: isCourse ? FontWeight.w600 : FontWeight.w500,
+    // Her saat en az 64 px. Ekran yetiyorsa satır ekrana sığar; yetmiyorsa
+    // (dar telefon, çok parçalı gün) yazılar kesilmesin diye sağa kaydırılabilir olur.
+    return LayoutBuilder(builder: (context, constraints) {
+      const minHourWidth = 64.0;
+      final totalHours = parts.fold<int>(0, (sum, p) => sum + p.$3);
+      final hourWidth = (constraints.maxWidth / totalHours).clamp(minHourWidth, double.infinity);
+      return SizedBox(
+        height: 40,
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (label, isCourse, hours) in parts)
+                    Container(
+                      width: hourWidth * hours - 3,
+                      margin: const EdgeInsets.only(right: 3),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isCourse ? AppColors.bgBlue : AppColors.card,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isCourse ? AppColors.navy.withValues(alpha: 0.25) : AppColors.border,
+                        ),
                       ),
-                ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: AppColors.navy,
+                              fontWeight: isCourse ? FontWeight.w600 : FontWeight.w500,
+                            ),
+                      ),
+                    ),
+                ],
               ),
             ),
-        ],
+            // Sağda / solda gizli kısım varsa kenarda solan zemin üstünde ok.
+            if (_moreLeft) _ScrollHint(left: true, onTap: () => _nudge(-1)),
+            if (_moreRight) _ScrollHint(left: false, onTap: () => _nudge(1)),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+/// "Bugünkü programın" şeridinin kenarındaki kaydırma işareti: solan zemin + ince gri ok.
+class _ScrollHint extends StatelessWidget {
+  const _ScrollHint({required this.left, required this.onTap});
+
+  final bool left;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left ? 0 : null,
+      right: left ? null : 0,
+      top: 0,
+      bottom: 0,
+      child: Semantics(
+        button: true,
+        label: left ? 'Programın öncesini göster' : 'Programın devamını göster',
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 56,
+            alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: left ? Alignment.centerRight : Alignment.centerLeft,
+                end: left ? Alignment.centerLeft : Alignment.centerRight,
+                colors: [AppColors.bgPink.withValues(alpha: 0), AppColors.bgPink],
+              ),
+            ),
+            child: Icon(left ? Icons.chevron_left : Icons.chevron_right,
+                size: 22, color: AppColors.textSecondary),
+          ),
+        ),
       ),
     );
   }

@@ -84,6 +84,8 @@ class CalendarView extends ConsumerWidget {
         ],
       ),
       _WeekGrid(data: d, showToday: offset == 0),
+      // Tablo Pzt-Cuma; o haftanın Cumartesi / Pazar etkinlikleri tablonun altında.
+      ..._weekend(context, d),
       const SizedBox(height: 12),
       const Row(
         children: [
@@ -100,12 +102,79 @@ class CalendarView extends ConsumerWidget {
             style: text.bodyMedium?.copyWith(color: AppColors.textSecondary))
       else
         _NextCard(event: d.next!),
+      // Sonrakiler: en yakından uzağa, hafta sonu etkinlikleri dahil.
+      if (d.upcoming.length > 1) ...[
+        const SizedBox(height: 20),
+        Text('Sonra', style: text.titleMedium),
+        const SizedBox(height: 8),
+        for (final e in d.upcoming.skip(1)) _LaterRow(event: e),
+      ],
       // Katıldığın ama kulübün iptal ettiği etkinlikler (ekran 12'de iptal edilir).
       for (final e in d.cancelled) ...[
         const SizedBox(height: 10),
         _CancelledCard(event: e),
       ],
     ];
+  }
+}
+
+/// Gösterilen haftanın Cumartesi / Pazar etkinlikleri (tabloda bu günler yok).
+List<Widget> _weekend(BuildContext context, CalendarData d) {
+  final weekend = d.weekEvents.where((e) => e.startTime.weekday >= 6).toList();
+  if (weekend.isEmpty) return const [];
+  final text = Theme.of(context).textTheme;
+  return [
+    const SizedBox(height: 4),
+    Text('Hafta sonu', style: text.labelLarge?.copyWith(color: AppColors.textSecondary)),
+    const SizedBox(height: 6),
+    for (final e in weekend)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Material(
+          color: AppColors.pink,
+          borderRadius: BorderRadius.circular(8),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.push(AppRoutes.event(e.id)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Text(
+                '${trFull(e.startTime)} · ${hhmm(e.startTime)} · ${e.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodyMedium?.copyWith(color: AppColors.navy),
+              ),
+            ),
+          ),
+        ),
+      ),
+  ];
+}
+
+/// "Sonra" listesindeki bir satır: "19 Aralık Cumartesi 10:00 · Girişimcilik Zirvesi".
+class _LaterRow extends StatelessWidget {
+  const _LaterRow({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        minTileHeight: 56,
+        title: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${trFull(event.startTime)} · ${hhmm(event.startTime)} · ${event.location}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+        onTap: () => context.push(AppRoutes.event(event.id)),
+      ),
+    );
   }
 }
 

@@ -31,6 +31,24 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
   bool _reminderOn = true; // varsayılan: 1 gün önce hatırlat (ankette %79)
 
   Future<void> _attend() async {
+    // Etkinlik dersle çakışıyorsa önce sor (katılmak yine de serbest).
+    final fit = ref.read(eventMatchProvider(widget.eventId))?.timeFit;
+    if (fit == TimeFit.conflicts || fit == TimeFit.partly) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Dersinle çakışıyor'),
+          content: Text(fit == TimeFit.conflicts
+              ? 'Bu etkinlik tamamen ders saatine denk geliyor. Yine de katılmak istiyor musun?'
+              : 'Bu etkinliğin bir kısmı ders saatine denk geliyor. Yine de katılmak istiyor musun?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Katıl')),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
     final vm = ref.read(attendViewModelProvider(widget.eventId).notifier);
     final messenger = ScaffoldMessenger.of(context);
     final ok = await vm.attend(reminderOn: _reminderOn);
@@ -203,6 +221,17 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Hero(
       tag: 'event-${event.id}', // EventCard'daki tag ile aynı olmalı
+      // Uçuş sırasında sadece lacivert kutu uçar. Yazılar uçmaz, çünkü küçük kutuya
+      // sığmayıp sarı-siyah "taşma" şeridi çıkarıyorlardı (Profil > Katıldıklarım'da görüldü).
+      flightShuttleBuilder: (_, __, ___, ____, _____) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2A4470), AppColors.navy],
+          ),
+        ),
+      ),
       child: Material(
         color: Colors.transparent,
         child: Container(

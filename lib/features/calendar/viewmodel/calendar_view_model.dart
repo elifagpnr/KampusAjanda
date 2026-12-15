@@ -13,14 +13,16 @@ class CalendarData {
     required this.weekStart,
     required this.courses,
     required this.weekEvents,
-    required this.next,
+    required this.upcoming,
     required this.cancelled,
   });
 
   final DateTime weekStart; // gösterilen haftanın pazartesisi, 00:00
   final List<CourseSlot> courses; // her hafta aynı
   final List<Event> weekEvents; // katıldığın, bu haftaki (iptal edilmemiş) etkinlikler
-  final Event? next; // katıldığın, henüz bitmemiş en yakın etkinlik
+  /// Katıldığın, henüz bitmemiş etkinlikler; en yakından uzağa (hafta sonu dahil).
+  final List<Event> upcoming;
+  Event? get next => upcoming.isEmpty ? null : upcoming.first; // "Sıradaki"
   final List<Event> cancelled; // katıldığın ama kulübün iptal ettiği yaklaşan etkinlikler
 }
 
@@ -109,7 +111,7 @@ final calendarProvider = Provider.autoDispose<AsyncValue<CalendarData>>((ref) {
     weekEvents: active
         .where((e) => e.startTime.isBefore(weekEnd) && e.endTime.isAfter(weekStart))
         .toList(),
-    next: notEnded.isEmpty ? null : notEnded.first,
+    upcoming: notEnded, // myAttendedEventsProvider zaten tarihe göre sıralı
     cancelled: all.where((e) => e.isCancelled && e.endTime.isAfter(now)).toList(),
   ));
 });
