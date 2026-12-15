@@ -69,6 +69,8 @@ class FirestoreClubRepository implements ClubRepository {
       tx.update(codeRef, {'isUsed': true});
       tx.update(clubRef, {
         'adminUids': FieldValue.arrayUnion([uid]),
+        // Güvenlik kuralı bu kodun aynı anda "kullanıldı" yapıldığını kontrol eder.
+        'lastCode': codeRef.id,
         // Kulübün hiç yetkilisi yoksa kodu kullanan kişi başkan olur.
         if (club.adminUids.isEmpty) 'presidentUid': uid,
       });

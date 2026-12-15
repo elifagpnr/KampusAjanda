@@ -11,6 +11,11 @@ import '../models/user_profile.dart';
 /// çalıştırırken --dart-define=DEMO_PASSWORD=... ile verilir.
 const _demoPassword = String.fromEnvironment('DEMO_PASSWORD');
 
+/// Güvenlik kuralları açıkken demo verisini sadece bu "kurulum" hesabı yazabilir
+/// (firestore.rules > isSeeder). Şifresi --dart-define=SEED_PASSWORD=... ile verilir, repoya yazılmaz.
+const seedEmail = 'kurulum@kampusajanda.dev';
+const _seedPassword = String.fromEnvironment('SEED_PASSWORD');
+
 const studentEmail = 'demo.ogrenci@std.yildiz.edu.tr';
 const adminEmail = 'demo.kulup@std.yildiz.edu.tr';
 
@@ -113,23 +118,24 @@ List<Event> _events() {
 }
 
 /// Hesabı açar; zaten varsa (ikinci çalıştırma) giriş yapar. uid döndürür.
-Future<String> _account(String email) async {
+Future<String> _account(String email, [String password = _demoPassword]) async {
   final auth = FirebaseAuth.instance;
   try {
     final cred = await auth.createUserWithEmailAndPassword(
-        email: email, password: _demoPassword);
+        email: email, password: password);
     return cred.user!.uid;
   } on FirebaseAuthException catch (e) {
     if (e.code != 'email-already-in-use') rethrow;
     final cred = await auth.signInWithEmailAndPassword(
-        email: email, password: _demoPassword);
+        email: email, password: password);
     return cred.user!.uid;
   }
 }
 
 Future<void> seedDemoData({required void Function(String) log}) async {
-  if (_demoPassword.length < 6) {
-    log('HATA: Şifre verilmedi. --dart-define=DEMO_PASSWORD=... ekleyin (en az 6 karakter).');
+  if (_demoPassword.length < 6 || _seedPassword.length < 6) {
+    log('HATA: Şifre verilmedi. --dart-define=DEMO_PASSWORD=... ve '
+        '--dart-define=SEED_PASSWORD=... ekleyin (en az 6 karakter).');
     return;
   }
   try {
@@ -140,6 +146,10 @@ Future<void> seedDemoData({required void Function(String) log}) async {
     log('✓ Demo yetkili hesabı: $adminEmail');
     final studentUid = await _account(studentEmail);
     log('✓ Demo öğrenci hesabı: $studentEmail');
+
+    // Verileri kurulum hesabıyla yaz (güvenlik kuralları sadece ona izin veriyor).
+    await _account(seedEmail, _seedPassword);
+    log('✓ Kurulum hesabıyla giriş yapıldı');
 
     final batch = db.batch();
 
