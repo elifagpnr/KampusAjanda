@@ -4,23 +4,45 @@ import '../../../core/theme/app_colors.dart';
 
 /// Ekran 1-3'te ortak kullanılan parçalar (Elif).
 
-/// Lacivert zemin. Mockup'taki kampüs fotoğrafı eklenince buraya
-/// DecorationImage + lacivert katman olarak konacak.
+/// Ekran 1-3'ün arka planı: kampüs fotoğrafı + üstünde lacivert katman
+/// (yazılar fotoğrafın üstünde de okunabilsin diye, WCAG AA).
+/// Fotoğraf: assets/images/kampus.jpg (500 KB'tan küçük).
 class AuthBackground extends StatelessWidget {
   const AuthBackground({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF3A5274), AppColors.navy],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1) Fotoğraf: ekranı kaplar, taşan kısmı kesilir.
+        Image.asset(
+          'assets/images/kampus.jpg',
+          fit: BoxFit.cover,
+          // Fotoğraf bulunamazsa uygulama çökmesin, düz lacivert görünsün.
+          errorBuilder: (context, error, stack) => const ColoredBox(color: AppColors.navy),
         ),
-      ),
-      child: SizedBox.expand(child: child),
+        // 2) Soluk mavi katman: üstte fotoğraf görünür, altta butonlar için koyulaşır.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              // Figma'daki 01 ekranıyla aynı: üstte çok soluk, altta tam lacivert.
+              colors: [
+                AppColors.navy.withValues(alpha: 0.15),
+                AppColors.navy.withValues(alpha: 0.55),
+                AppColors.navy.withValues(alpha: 0.85),
+                AppColors.navy,
+              ],
+              stops: const [0.0, 0.59, 0.83, 1.0],
+            ),
+          ),
+        ),
+        // 3) Ekranın içeriği
+        child,
+      ],
     );
   }
 }
