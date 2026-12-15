@@ -15,6 +15,7 @@ import '../../features/events/view/for_you_view.dart';
 import '../../features/onboarding/view/interests_view.dart';
 import '../../features/onboarding/view/schedule_view.dart';
 import '../../features/profile/view/profile_view.dart';
+import '../../models/event.dart';
 import 'app_shell.dart';
 import 'club_shell.dart';
 
@@ -124,7 +125,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // --- Etkinlik oluşturma (11): kulüp menüsünün üstüne açılır ---
-      GoRoute(path: AppRoutes.createEvent, builder: (context, state) => const CreateEventView()),
+      // Düzenlemede (12) etkinlik "extra" ile gelir: context.push(AppRoutes.createEvent, extra: event)
+      GoRoute(
+        path: AppRoutes.createEvent,
+        builder: (context, state) => CreateEventView(initial: state.extra as Event?),
+      ),
     ],
   );
 });

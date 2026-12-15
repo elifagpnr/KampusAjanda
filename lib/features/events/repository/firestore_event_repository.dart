@@ -31,8 +31,10 @@ class FirestoreEventRepository implements EventRepository {
         .where('startTime', isGreaterThan: Timestamp.now())
         .orderBy('startTime')
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => Event.fromJson(doc.id, doc.data())).toList());
+        .map((snap) => snap.docs
+            .map((doc) => Event.fromJson(doc.id, doc.data()))
+            .where((e) => !e.isCancelled) // iptal edilenler önerilmesin (Nisa, ekran 12)
+            .toList());
   }
 
   @override
@@ -78,10 +80,23 @@ class FirestoreEventRepository implements EventRepository {
         .toList());
   }
 
-  // Kulüp tarafı (Nisa): şimdilik basit hali, ekran 11-12'de geliştirilecek.
+  // Kulüp tarafı (Nisa, ekran 11-12).
   @override
   Future<void> createEvent(Event event) => _events.add(event.toJson());
 
   @override
-  Future<void> cancelEvent(String eventId) => _events.doc(eventId).delete();
+  Future<void> updateEvent(Event event) {
+    final data = event.toJson()
+      // Bunlar düzenlemeyle değişmemeli: sayı öğrencilerin katılımıyla artıp azalıyor,
+      // arada biri katılırsa eski sayıyı yazıp onu silmeyelim.
+      ..remove('attendeeCount')
+      ..remove('clubId')
+      ..remove('clubName')
+      ..remove('isCancelled');
+    return _events.doc(event.id).update(data);
+  }
+
+  @override
+  Future<void> cancelEvent(String eventId) =>
+      _events.doc(eventId).update({'isCancelled': true});
 }

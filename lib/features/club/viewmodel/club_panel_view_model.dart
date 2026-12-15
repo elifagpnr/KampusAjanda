@@ -49,7 +49,7 @@ final clubPanelProvider = Provider<AsyncValue<ClubPanelData?>>((ref) {
 
   final now = DateTime.now();
   final all = events.value!;
-  final upcoming = all.where((e) => e.endTime.isAfter(now)).toList();
+  final upcoming = all.where((e) => e.endTime.isAfter(now) && !e.isCancelled).toList();
 
   return AsyncData(ClubPanelData(
     club: club.value!,

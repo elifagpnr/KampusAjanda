@@ -8,6 +8,7 @@ import '../../../core/utils/tr_date.dart';
 import '../../../core/widgets/gradient_background.dart';
 import '../../../core/widgets/interest_chip.dart';
 import '../../../models/club.dart';
+import '../../../models/event.dart';
 import '../../onboarding/viewmodel/interests_view_model.dart' show allInterests;
 import '../viewmodel/club_panel_view_model.dart';
 import '../viewmodel/create_event_view_model.dart';
@@ -15,8 +16,12 @@ import '../viewmodel/create_event_view_model.dart';
 /// Ekran 11: Etkinlik Oluştur (Nisa)
 /// Kulüp Paneli'ndeki "Yeni Etkinlik Oluştur" ile açılır. "Yayınla" etkinliği
 /// Firestore'a yazar; öğrencilerin Sana Uygun listesine anında düşer.
+/// Ekran 12'de "Düzenle" denirse aynı form [initial] ile dolu açılır.
 class CreateEventView extends ConsumerStatefulWidget {
-  const CreateEventView({super.key});
+  const CreateEventView({super.key, this.initial});
+
+  /// Düzenlenen etkinlik; null ise yeni etkinlik.
+  final Event? initial;
 
   @override
   ConsumerState<CreateEventView> createState() => _CreateEventViewState();
@@ -36,6 +41,26 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
   TimeOfDay _end = const TimeOfDay(hour: 13, minute: 30);
   bool _isOutdoor = false;
   bool _triedOnce = false; // hatalar ilk "Yayınla"dan sonra görünsün, açar açmaz değil
+
+  bool get _isEditing => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    // Düzenlemede form etkinliğin şimdiki bilgileriyle dolu gelsin.
+    final e = widget.initial;
+    if (e != null) {
+      _title.text = e.title;
+      _description.text = e.description;
+      _location.text = e.location;
+      _capacity.text = '${e.capacity}';
+      _tags.addAll(e.tags);
+      _date = DateUtils.dateOnly(e.startTime);
+      _start = TimeOfDay.fromDateTime(e.startTime);
+      _end = TimeOfDay.fromDateTime(e.endTime);
+      _isOutdoor = e.isOutdoor;
+    }
+  }
 
   @override
   void dispose() {
@@ -96,6 +121,7 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
 
     final messenger = ScaffoldMessenger.of(context); // ekran kapanınca da kullanabilmek için
     final ok = await ref.read(createEventViewModelProvider.notifier).publish(
+          editing: widget.initial,
           club: club,
           title: _title.text,
           description: _description.text,
@@ -107,8 +133,9 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
           isOutdoor: _isOutdoor,
         );
     if (!ok || !mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('Etkinlik yayınlandı')));
-    context.pop(); // Kulüp Paneli'ne dön; yeni etkinlik orada da görünür
+    messenger.showSnackBar(SnackBar(
+        content: Text(_isEditing ? 'Değişiklikler kaydedildi' : 'Etkinlik yayınlandı')));
+    context.pop(); // geldiği ekrana dön; değişiklik orada da anında görünür
   }
 
   @override
@@ -133,7 +160,8 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
                       icon: const Icon(Icons.arrow_back, color: AppColors.navy),
                       onPressed: () => context.pop(),
                     ),
-                    Text('Yeni Etkinlik', style: text.headlineMedium),
+                    Text(_isEditing ? 'Etkinliği Düzenle' : 'Yeni Etkinlik',
+                        style: text.headlineMedium),
                   ],
                 ),
               ),
@@ -164,7 +192,7 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
                                 height: 22,
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2.5, color: Colors.white))
-                            : const Text('Yayınla'),
+                            : Text(_isEditing ? 'Kaydet' : 'Yayınla'),
                       ),
                     ],
                   ),
@@ -262,7 +290,8 @@ class _CreateEventViewState extends ConsumerState<CreateEventView> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly], // sadece rakam
                     decoration: const InputDecoration(suffixText: 'kişi'),
-                    validator: EventFormValidators.capacity,
+                    validator: (v) => EventFormValidators.capacity(v,
+                        attending: widget.initial?.attendeeCount ?? 0),
                   ),
                 ),
               ],

@@ -29,11 +29,13 @@ class EventFormValidators {
   static String? location(String? v) =>
       (v?.trim() ?? '').isEmpty ? 'Yeri yaz (ör. Derslik B-204)' : null;
 
-  static String? capacity(String? v) {
+  /// [attending]: düzenlemede, şu an katılan kişi sayısı (kapasite bunun altına inemez).
+  static String? capacity(String? v, {int attending = 0}) {
     final n = int.tryParse(v?.trim() ?? '');
     if (n == null) return 'Kişi sayısını yaz';
     if (n < 1) return 'En az 1 kişi olmalı';
     if (n > maxCapacity) return 'En fazla $maxCapacity kişi';
+    if (n < attending) return 'Şu an $attending kişi katılıyor, daha az olamaz';
     return null;
   }
 
@@ -51,14 +53,16 @@ class EventFormValidators {
   }
 }
 
-/// Ekran 11'in ViewModel'i (Nisa): "Yayınla".
+/// Ekran 11'in ViewModel'i (Nisa): "Yayınla" ya da (12'den gelindiyse) "Kaydet".
 /// state = boşta / yükleniyor / hata (Elif'in giriş ekranındakiyle aynı yapı).
 class CreateEventViewModel extends AutoDisposeAsyncNotifier<void> {
   @override
   void build() {}
 
   /// Başarılıysa true; ekran o zaman kapanır.
+  /// [editing] doluysa yeni etkinlik açılmaz, o etkinlik güncellenir.
   Future<bool> publish({
+    Event? editing,
     required Club club,
     required String title,
     required String description,
@@ -72,7 +76,7 @@ class CreateEventViewModel extends AutoDisposeAsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() {
       final event = Event(
-        id: '', // Firestore yeni belgeye kendisi ad verir
+        id: editing?.id ?? '', // yeni etkinlikte Firestore belgeye kendisi ad verir
         title: title.trim(),
         description: description.trim(),
         clubId: club.id,
@@ -82,10 +86,11 @@ class CreateEventViewModel extends AutoDisposeAsyncNotifier<void> {
         location: location.trim(),
         tags: tags.toList(),
         capacity: capacity,
-        attendeeCount: 0, // yeni etkinlikte henüz katılan yok
+        attendeeCount: editing?.attendeeCount ?? 0, // yeni etkinlikte henüz katılan yok
         isOutdoor: isOutdoor,
       );
-      return ref.read(eventRepositoryProvider).createEvent(event);
+      final repo = ref.read(eventRepositoryProvider);
+      return editing == null ? repo.createEvent(event) : repo.updateEvent(event);
     });
     return !state.hasError;
   }

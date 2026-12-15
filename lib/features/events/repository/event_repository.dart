@@ -18,5 +18,10 @@ abstract class EventRepository {
   Stream<List<Attendance>> watchMyAttendance();
 
   Future<void> createEvent(Event event);
+
+  /// 12: etkinliği düzenler. Katılımcı sayısına ve kulübe dokunmaz.
+  Future<void> updateEvent(Event event);
+
+  /// 12: etkinliği iptal eder (silmez, isCancelled = true yapar).
   Future<void> cancelEvent(String eventId);
 }
