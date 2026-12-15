@@ -48,7 +48,7 @@ class WelcomeView extends StatelessWidget {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white),
                     ),
-                    onPressed: () => context.push(AppRoutes.register),
+                    onPressed: () => context.go(AppRoutes.register),
                     child: const Text('Kayıt Ol'),
                   ),
                 ),
