@@ -156,4 +156,16 @@ class FirestoreClubRepository implements ClubRepository {
         .get();
     return snap.docs.map((d) => UserProfile.fromJson(d.id, d.data())).toList();
   }
+
+  @override
+  Future<int> countInterestedStudents(List<String> tags) async {
+    if (tags.isEmpty) return 0;
+    // count(): belgeleri indirmeden sadece sayıyı getirir (tek okuma kadar ucuz).
+    final snap = await _db
+        .collection('users')
+        .where('interests', arrayContainsAny: tags)
+        .count()
+        .get();
+    return snap.count ?? 0;
+  }
 }

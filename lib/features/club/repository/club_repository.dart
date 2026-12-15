@@ -34,4 +34,7 @@ abstract class ClubRepository {
 
   /// 10.1: yetkililerin ad ve e-postaları.
   Future<List<UserProfile>> getUsers(List<String> uids);
+
+  /// 11: "Tahmini erişim". İlgi alanlarında bu etiketlerden en az biri olan öğrenci sayısı.
+  Future<int> countInterestedStudents(List<String> tags);
 }
