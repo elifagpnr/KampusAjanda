@@ -30,4 +30,9 @@ void main() {
     expect(EventFormValidators.times(tomorrowNoon, DateTime(2026, 12, 16, 11), now: now), isNotNull);
     expect(EventFormValidators.times(tomorrowNoon, DateTime(2026, 12, 16, 13), now: now), isNull);
   });
+
+  test('düzenlemede kapasite katılan sayısının altına inemez', () {
+    expect(EventFormValidators.capacity('30', attending: 35), isNotNull);
+    expect(EventFormValidators.capacity('40', attending: 35), isNull);
+  });
 }

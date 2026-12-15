@@ -17,6 +17,7 @@ class Event {
     required this.capacity,
     required this.attendeeCount,
     required this.isOutdoor,
+    this.isCancelled = false,
   });
 
   final String id;
@@ -32,6 +33,10 @@ class Event {
   final int capacity;
   final int attendeeCount;
   final bool isOutdoor;
+
+  /// Kulüp iptal ettiyse true (ekran 12). Belge silinmez: katılmış öğrenciler
+  /// takviminde "İptal edildi" olarak görebilsin diye.
+  final bool isCancelled;
 
   /// Firestore'dan gelen veriyi Event nesnesine çevirir.
   /// id belge adıdır, verinin içinde değil; o yüzden ayrı verilir.
@@ -50,6 +55,7 @@ class Event {
       capacity: json['capacity'] as int,
       attendeeCount: json['attendeeCount'] as int,
       isOutdoor: json['isOutdoor'] as bool,
+      isCancelled: json['isCancelled'] as bool? ?? false, // eski belgelerde alan yok
     );
   }
 
@@ -68,6 +74,7 @@ class Event {
       'capacity': capacity,
       'attendeeCount': attendeeCount,
       'isOutdoor': isOutdoor,
+      'isCancelled': isCancelled,
     };
   }
 }
