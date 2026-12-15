@@ -2,9 +2,12 @@ import '../../../models/attendance.dart';
 import '../../../models/event.dart';
 
 /// Etkinlik işlemlerinin sözleşmesi (protokoller.md ile aynı).
-/// watchEvents, attend, leave, watchMyAttendance: Zeynep · createEvent ve cancelEvent: Nisa (kulüp ekranları).
+/// watchEvents, watchEvent, attend, leave, watchMyAttendance: Zeynep · createEvent ve cancelEvent: Nisa (kulüp ekranları).
 abstract class EventRepository {
   Stream<List<Event>> watchEvents();
+
+  /// Tek bir etkinlik, canlı (ekran 7: katılımcı sayısı anında güncellensin).
+  Stream<Event?> watchEvent(String eventId);
   Future<void> attend(String eventId, bool reminderOn);
 
   /// Katılmaktan vazgeç (ekran 07.2'deki "Geri al"): attending kaydını siler,

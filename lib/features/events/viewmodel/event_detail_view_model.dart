@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../models/event.dart';
+import '../../../services/matching_service.dart';
+import '../repository/event_providers.dart';
+import 'for_you_view_model.dart' show userProfileProvider, myCoursesProvider;
+
+/// Ekran 7 / 7.1 / 07.2'nin ViewModel'i (Zeynep).
+/// ".family": her etkinlik kimliği için ayrı çalışır (/event/:id).
+
+/// Etkinliğin kendisi, canlı.
+final eventDetailProvider = StreamProvider.family<Event?, String>(
+  (ref, eventId) => ref.watch(eventRepositoryProvider).watchEvent(eventId),
+);
+
+/// Öğrenci bu etkinliğe katılıyor mu? (07 "Katılıyorum" ↔ 07.2 "Katılıyorsun")
+final isAttendingProvider = Provider.family<bool, String>((ref, eventId) {
+  final list = ref.watch(myAttendanceProvider).valueOrNull ?? const [];
+  return list.any((a) => a.eventId == eventId);
+});
+
+/// "Neden önerildi? %92" kutusu: Nisa'nın algoritmasıyla tek etkinlik puanı.
+/// Veri eksikse null (kutu gösterilmez).
+final eventMatchProvider = Provider.family<MatchResult?, String>((ref, eventId) {
+  final event = ref.watch(eventDetailProvider(eventId)).valueOrNull;
+  final profile = ref.watch(userProfileProvider).valueOrNull;
+  final courses = ref.watch(myCoursesProvider).valueOrNull;
+  if (event == null || profile == null || courses == null) return null;
+  return const MatchingService().score(
+    event: event,
+    courses: courses,
+    interests: profile.interests.toSet(),
+  );
+});
+
+/// Katıl / vazgeç işlemi. state: boşta / yükleniyor / hata.
+class AttendViewModel extends AutoDisposeFamilyAsyncNotifier<void, String> {
+  @override
+  void build(String eventId) {}
+
+  Future<bool> attend({required bool reminderOn}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(eventRepositoryProvider).attend(arg, reminderOn),
+    );
+    // TODO(Elif): başarılıysa NotificationService.schedule(...) burada çağrılacak.
+    return !state.hasError;
+  }
+
+  Future<bool> leave() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(eventRepositoryProvider).leave(arg),
+    );
+    // TODO(Elif): başarılıysa NotificationService.cancel(arg) burada çağrılacak.
+    return !state.hasError;
+  }
+}
+
+final attendViewModelProvider =
+    AsyncNotifierProvider.autoDispose.family<AttendViewModel, void, String>(
+  AttendViewModel.new,
+);

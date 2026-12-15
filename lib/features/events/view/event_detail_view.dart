@@ -1,18 +1,270 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/router/placeholder_page.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/gradient_background.dart';
+import '../../../models/event.dart';
+import '../../../services/matching_service.dart';
+import '../viewmodel/event_detail_view_model.dart';
 
-/// Ekran 07 / 07.1: Etkinlik Detayı (Zeynep)
-/// Açık hava etkinliğinde (isOutdoor) hava durumu kutusu da gösterilecek (07.1).
-/// Geçici sayfa. Gerçek tasarım yazılınca PlaceholderPage kaldırılacak.
-class EventDetailView extends StatelessWidget {
+/// Ekran 07 / 07.1 / 07.2: Etkinlik Detayı (Zeynep)
+/// 07.1: açık hava etkinliğinde hava durumu satırı (WeatherRepository gelince dolacak).
+/// 07.2: katıldıktan sonra "✓ Katılıyorsun" + "Geri al".
+class EventDetailView extends ConsumerStatefulWidget {
   const EventDetailView({super.key, required this.eventId});
 
   /// Adresten gelen etkinlik kimliği: /event/abc123 → 'abc123'
   final String eventId;
 
   @override
-  Widget build(BuildContext context) {
-    return PlaceholderPage(screen: '07', title: 'Etkinlik Detayı ($eventId)');
+  ConsumerState<EventDetailView> createState() => _EventDetailViewState();
+}
+
+class _EventDetailViewState extends ConsumerState<EventDetailView> {
+  bool _reminderOn = true; // varsayılan: 1 gün önce hatırlat (ankette %79)
+
+  Future<void> _attend() async {
+    final vm = ref.read(attendViewModelProvider(widget.eventId).notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await vm.attend(reminderOn: _reminderOn);
+    if (!ok) {
+      messenger.showSnackBar(const SnackBar(content: Text('Katılım kaydedilemedi. Tekrar dene.')));
+      return;
+    }
+    // 07.2: alttaki bildirim + Geri al
+    messenger.showSnackBar(SnackBar(
+      content: Text(_reminderOn
+          ? 'Takvime eklendi · 1 gün önce hatırlatılacak'
+          : 'Takvime eklendi'),
+      action: SnackBarAction(label: 'Geri al', onPressed: vm.leave),
+    ));
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final eventAsync = ref.watch(eventDetailProvider(widget.eventId));
+
+    return Scaffold(
+      body: eventAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Etkinlik yüklenemedi.\n$e')),
+        data: (event) => event == null
+            ? const Center(child: Text('Bu etkinlik bulunamadı ya da iptal edildi.'))
+            : _body(context, event),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, Event event) {
+    final text = Theme.of(context).textTheme;
+    final attending = ref.watch(isAttendingProvider(event.id));
+    final match = ref.watch(eventMatchProvider(event.id));
+    final busy = ref.watch(attendViewModelProvider(event.id)).isLoading;
+    final full = event.attendeeCount >= event.capacity;
+
+    return GradientBackground(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _Header(event: event),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${_trDate(event.startTime)} · '
+                          '${_hhmm(event.startTime)} - ${_hhmm(event.endTime)}',
+                          style: text.bodyMedium),
+                      const SizedBox(height: 2),
+                      Text('${event.location} · ${event.attendeeCount} / ${event.capacity} kişi',
+                          style: text.bodyMedium),
+                      if (event.isOutdoor) ...[
+                        const SizedBox(height: 12),
+                        const _WeatherRow(), // 07.1
+                      ],
+                      if (match != null) ...[
+                        const SizedBox(height: 14),
+                        _WhyCard(match: match),
+                      ],
+                      const SizedBox(height: 14),
+                      Card(
+                        child: SwitchListTile(
+                          title: const Text('1 gün önce hatırlat'),
+                          value: _reminderOn,
+                          activeTrackColor: AppColors.navy,
+                          // Katıldıktan sonra değiştirmek ayrı bir iş; şimdilik katılmadan önce seçilir.
+                          onChanged: attending ? null : (v) => setState(() => _reminderOn = v),
+                        ),
+                      ),
+                      if (event.description.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(event.description, style: text.bodyMedium),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: attending
+                    // 07.2: katılıyorsa yeşil, dokununca vazgeçer
+                    ? OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.greenText,
+                          backgroundColor: AppColors.greenBg,
+                          side: const BorderSide(color: AppColors.greenText),
+                        ),
+                        onPressed: busy
+                            ? null
+                            : () => ref.read(attendViewModelProvider(event.id).notifier).leave(),
+                        icon: const Icon(Icons.check),
+                        label: const Text('Katılıyorsun'),
+                      )
+                    : FilledButton(
+                        onPressed: busy || full ? null : _attend,
+                        child: busy
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                            : Text(full ? 'Kontenjan dolu' : 'Katılıyorum'),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Üstteki lacivert alan: geri oku, kulüp adı, etkinlik adı.
+/// Hero: Sana Uygun'daki kartın harf kutusu buraya "uçarak" büyür.
+class _Header extends StatelessWidget {
+  const _Header({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Hero(
+      tag: 'event-${event.id}', // EventCard'daki tag ile aynı olmalı
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 4, 20, 20),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF2A4470), AppColors.navy],
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const BackButton(color: Colors.white),
+              const SizedBox(height: 28),
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(event.clubName,
+                        style: text.bodySmall?.copyWith(color: Colors.white70)),
+                    const SizedBox(height: 4),
+                    Text(event.title,
+                        style: text.headlineSmall?.copyWith(
+                            color: Colors.white, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Neden önerildi? - %92" kutusu (sol kenarı turuncu çizgili).
+class _WhyCard extends StatelessWidget {
+  const _WhyCard({required this.match});
+
+  final MatchResult match;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: const Border(left: BorderSide(color: Color(0xFFE0A100), width: 4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Neden önerildi? - %${match.score}', style: text.titleMedium),
+          const SizedBox(height: 6),
+          for (final reason in match.reasons)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text('✓ $reason', style: text.bodyMedium),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 07.1: açık hava etkinliği satırı. WeatherRepository (Open-Meteo) gelince
+/// "15°C · Yağmur ihtimali %10" gibi gerçek veri gösterecek.
+class _WeatherRow extends StatelessWidget {
+  const _WeatherRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.wb_sunny_outlined, size: 18, color: AppColors.navy),
+          const SizedBox(width: 8),
+          Text('Açık hava etkinliği · hava durumu yakında',
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+String _hhmm(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+String _trDate(DateTime d) {
+  const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+  const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
+    'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
