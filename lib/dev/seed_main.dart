@@ -8,7 +8,7 @@ import 'seed_demo_data.dart';
 /// Asıl uygulamanın parçası değil; APK'ya girmez.
 ///
 /// Çalıştırmak için (Terminal'de, proje klasöründe):
-///   flutter run -t lib/dev/seed_main.dart --dart-define=DEMO_PASSWORD=BirSifre123
+///   flutter run -t lib/dev/seed_main.dart --dart-define=DEMO_PASSWORD=BirSifre123 --dart-define=SEED_PASSWORD=BaskaSifre456
 ///
 /// Tekrar çalıştırmak güvenlidir: aynı belgelerin üstüne yazar, tarihleri
 /// "bugünden itibaren" yeniden hesaplar. Sunumdan önce bir kez daha çalıştırın.

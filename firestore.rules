@@ -1,0 +1,152 @@
+rules_version = '2';
+
+// KampüsAjanda Firestore güvenlik kuralları (Nisa).
+// Firebase Console > Firestore Database > Rules sekmesine yapıştırılıp "Publish" edilir.
+// Kural: giriş yapmayan hiçbir şey okuyamaz; herkes sadece kendi verisini değiştirebilir;
+// kulüp işlemlerini sadece o kulübün yetkilileri yapabilir.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Yardımcılar ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    // Demo verisini yükleyen özel hesap (lib/dev/seed_main.dart). Şifresi sadece Nisa'da.
+    function isSeeder() {
+      return signedIn() && request.auth.token.email == 'kurulum@kampusajanda.dev';
+    }
+
+    // Bu yazmada değişen alanlar.
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Kulübün yazmadan önceki / sonraki hali.
+    function clubBefore(id) { return get(/databases/$(database)/documents/clubs/$(id)).data; }
+    function clubAfter(id) { return getAfter(/databases/$(database)/documents/clubs/$(id)).data; }
+    function isClubAdmin(id) { return signedIn() && me() in clubBefore(id).adminUids; }
+
+    // Demo verisi yüklenirken her şeye izin (sadece kurulum hesabı).
+    match /{document=**} {
+      allow read, write: if isSeeder();
+    }
+
+    // ---------- Kullanıcılar ----------
+    match /users/{uid} {
+      // Giriş yapan herkes okuyabilir: 10.1'de e-postayla yetkili bulma,
+      // yetkili adlarını gösterme, 11'de "tahmini erişim" sayımı.
+      allow read: if signedIn();
+
+      // Kayıt (ekran 3): sadece kendi belgesi, kulüp yetkilisi olarak başlayamaz.
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.get('adminClubId', null) == null;
+
+      // Kendi profilini düzenleme (ilgi alanları, ad, hatırlatma). adminClubId'ye dokunamaz.
+      allow update: if signedIn() && me() == uid
+        && !changed().hasAny(['adminClubId']);
+
+      // adminClubId'yi bir kulüp olarak ayarlama: 9.1 (kendisi, kodla) ya da 10.1 (o kulübün yetkilisi ekliyor).
+      // Kişi yazmadan sonra gerçekten o kulübün yetkili listesinde olmalı.
+      allow update: if signedIn()
+        && changed().hasOnly(['adminClubId'])
+        && request.resource.data.adminClubId is string
+        && uid in clubAfter(request.resource.data.adminClubId).adminUids
+        && (me() == uid || isClubAdmin(request.resource.data.adminClubId))
+        && resource.data.get('adminClubId', null) in [null, request.resource.data.adminClubId];
+
+      // 10.1 "Çıkar": o kulübün yetkilisi, kişiyi listeden çıkarırken adminClubId'yi boşaltır.
+      allow update: if signedIn()
+        && changed().hasOnly(['adminClubId'])
+        && request.resource.data.adminClubId == null
+        && resource.data.get('adminClubId', null) is string
+        && isClubAdmin(resource.data.adminClubId)
+        && !(uid in clubAfter(resource.data.adminClubId).adminUids);
+
+      // Ders programı (5, 8) ve katıldığı etkinlikler (7, 8): sadece kendisi.
+      match /courses/{slotId} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+      match /attending/{eventId} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+    }
+
+    // ---------- Etkinlikler ----------
+    match /events/{eventId} {
+      allow read: if signedIn();
+
+      // 11: sadece o kulübün yetkilisi; yeni etkinlik 0 katılımcıyla ve iptal edilmemiş başlar.
+      allow create: if isClubAdmin(request.resource.data.clubId)
+        && request.resource.data.attendeeCount == 0
+        && request.resource.data.get('isCancelled', false) == false;
+
+      // 12: düzenle / iptal et. Kulübü ve katılımcı sayısını değiştiremez,
+      // kapasiteyi katılan sayısının altına indiremez.
+      allow update: if isClubAdmin(resource.data.clubId)
+        && !changed().hasAny(['clubId', 'clubName', 'attendeeCount'])
+        && request.resource.data.capacity >= resource.data.attendeeCount;
+
+      // 7: "Katılıyorum" / "Geri al". Sayı sadece 1 artıp azalabilir ve aynı anda
+      // öğrencinin kendi attending kaydı eklenmeli / silinmeli (sahte katılım olmasın).
+      allow update: if signedIn()
+        && changed().hasOnly(['attendeeCount'])
+        && (
+          (request.resource.data.attendeeCount == resource.data.attendeeCount + 1
+            && request.resource.data.attendeeCount <= resource.data.capacity
+            && !exists(/databases/$(database)/documents/users/$(me())/attending/$(eventId))
+            && existsAfter(/databases/$(database)/documents/users/$(me())/attending/$(eventId)))
+          ||
+          (request.resource.data.attendeeCount == resource.data.attendeeCount - 1
+            && exists(/databases/$(database)/documents/users/$(me())/attending/$(eventId))
+            && !existsAfter(/databases/$(database)/documents/users/$(me())/attending/$(eventId)))
+        );
+      // Silme yok: iptal "isCancelled" ile yapılır.
+    }
+
+    // ---------- Kulüpler ----------
+    match /clubs/{clubId} {
+      allow read: if signedIn();
+
+      // 10.1: yetkililer listeyi yönetir (en fazla 3 kişi).
+      allow update: if isClubAdmin(clubId)
+        && changed().hasOnly(['adminUids'])
+        && request.resource.data.adminUids.size() <= 3;
+
+      // 9.1: kodla yetkili olma. Kişi sadece kendini ekleyebilir ve aynı yazmada
+      // bu kulübün geçerli, kullanılmamış kodu "kullanıldı" yapılmalı.
+      allow update: if signedIn() && activatingWithCode(clubId);
+
+      function activatingWithCode(clubId) {
+        let before = resource.data;
+        let after = request.resource.data;
+        let code = after.lastCode;
+        let codeBefore = get(/databases/$(database)/documents/clubCodes/$(code)).data;
+        return !(me() in before.adminUids)
+          && changed().hasOnly(['adminUids', 'presidentUid', 'lastCode'])
+          && after.adminUids.size() == before.adminUids.size() + 1
+          && after.adminUids.hasAll(before.adminUids)
+          && me() in after.adminUids
+          && after.adminUids.size() <= 3
+          && (after.presidentUid == before.presidentUid
+              || (before.adminUids.size() == 0 && after.presidentUid == me()))
+          && codeBefore.clubId == clubId
+          && codeBefore.isUsed == false
+          && codeBefore.expiresAt > request.time
+          && getAfter(/databases/$(database)/documents/clubCodes/$(code)).data.isUsed == true;
+      }
+    }
+
+    // ---------- Kulüp kodları ----------
+    match /clubCodes/{code} {
+      // 9.1'de kod yazılınca "Bu kod Müzik Kulübü'ne ait" kontrolü.
+      allow read: if signedIn();
+
+      // Sadece "kullanıldı" yapılabilir; kullanan kişi aynı yazmada kulübün yetkilisi olmalı.
+      allow update: if signedIn()
+        && changed().hasOnly(['isUsed'])
+        && resource.data.isUsed == false
+        && request.resource.data.isUsed == true
+        && resource.data.expiresAt > request.time
+        && me() in clubAfter(resource.data.clubId).adminUids;
+      // Kod oluşturma / silme: sadece kurulum hesabı (SKS'yi temsil ediyor).
+    }
+  }
+}
