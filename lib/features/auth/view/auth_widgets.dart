@@ -47,7 +47,7 @@ class AuthBackground extends StatelessWidget {
   }
 }
 
-/// Uygulama simgesi: pembe kare içinde ajanda.
+/// Uygulama logosu (Figma'daki ajanda logosu, assets/images/logo.png).
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
   final double size;
@@ -57,11 +57,26 @@ class AppLogo extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.bgPink,
         borderRadius: BorderRadius.circular(size * 0.25),
+        // Figma'daki gibi hafif gölge
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Icon(Icons.menu_book_rounded, color: AppColors.navy, size: size * 0.55),
+      child: Image.asset(
+        'assets/images/logo.png',
+        fit: BoxFit.cover,
+        // Resim bulunamazsa eski simge görünsün.
+        errorBuilder: (context, error, stack) =>
+            Icon(Icons.menu_book_rounded, color: AppColors.navy, size: size * 0.55),
+      ),
     );
   }
 }
