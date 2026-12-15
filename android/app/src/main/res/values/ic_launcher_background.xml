@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Uygulama simgesinin arka planı (logodaki pembe, AppColors.bgPink ile aynı). -->
+    <color name="ic_launcher_background">#F3DDE2</color>
+</resources>

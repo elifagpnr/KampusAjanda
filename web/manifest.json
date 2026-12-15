@@ -1,6 +1,6 @@
 {
-    "name": "kampus_ajanda",
-    "short_name": "kampus_ajanda",
+    "name": "KampüsAjanda",
+    "short_name": "KampüsAjanda",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
