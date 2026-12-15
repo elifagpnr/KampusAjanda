@@ -14,6 +14,9 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// Hangi etkinliğe hangi ayarla bildirim kuruldu (aynısını tekrar kurmamak için).
+  final _scheduled = <String, String>{};
+
   /// Demo videosu için: --dart-define=DEMO_REMINDER_SECONDS=10 verilirse
   /// bildirim 1 gün önce değil, katıldıktan 10 saniye sonra gelir.
   static const _demoSeconds = int.fromEnvironment('DEMO_REMINDER_SECONDS');
@@ -61,6 +64,7 @@ class NotificationService {
             .subtract(Duration(minutes: reminderMinutes));
     if (when.isBefore(now)) return; // hatırlatma zamanı geçmişse planlanmaz
 
+    _scheduled[event.id] = _keyOf(event, reminderMinutes);
     await _plugin.zonedSchedule(
       id: idFor(event.id),
       scheduledDate: when,
@@ -81,8 +85,21 @@ class NotificationService {
     );
   }
 
+  /// Uygulama açıkken etkinlik bilgisi değişince çağrılır (bkz. reminder_sync.dart).
+  /// Saat, ad, yer ya da hatırlatma süresi değiştiyse bildirimi yeniden kurar;
+  /// hiçbir şey değişmediyse dokunmaz.
+  Future<void> syncReminder(Event event, int reminderMinutes) async {
+    if (kIsWeb || _demoSeconds > 0) return; // demo modunda her seferinde 10 sn sonraya kurmasın
+    if (_scheduled[event.id] == _keyOf(event, reminderMinutes)) return;
+    await scheduleReminder(event, reminderMinutes: reminderMinutes);
+  }
+
+  static String _keyOf(Event e, int minutes) =>
+      '${e.startTime.toIso8601String()}|${e.title}|${e.location}|$minutes';
+
   Future<void> cancelReminder(String eventId) async {
     if (kIsWeb) return;
+    _scheduled.remove(eventId);
     try {
       await _init();
       await _plugin.cancel(id: idFor(eventId));

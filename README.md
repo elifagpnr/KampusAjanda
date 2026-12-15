@@ -2,28 +2,100 @@
 
 A Flutter app that brings all YTU campus events together in one place, helps students never miss them, and recommends events based on their free time and interests.
 
-**Course:** MTM4681 Mobile Application Development · **Submission:** Milestone (Design and architecture) · **Team:** 8
+**Course:** MTM4681 Mobile Application Development · **Submission:** Final · **Team:** 8
 
 ## About the project
 **Problem:** Campus events are announced on many channels (Instagram, WhatsApp groups, posters), and none of them knows a student's timetable. In our survey of 14 YTU students, 13 had missed at least one event in the last month, and 64% said class conflicts were the main reason.
 
-**Key features**
-- Sign up with a school e-mail, choose interests and enter the weekly timetable
-- **For You:** events ranked by free time and interests, with the reason for each recommendation
-- Event details, joining, a reminder 1 day before, and weather for outdoor events
-- A calendar that shows classes and joined events together
-- **Club panel:** club admins activate it with a code from SKS, create events and manage up to 3 admins
+**Solution:** KampüsAjanda compares each event with the student's weekly timetable and interests, shows a match score, explains why the event is recommended, and reminds the student before it starts.
 
-**Planned tech stack:** Flutter, MVVM with Riverpod, go_router, Firebase (Authentication, Cloud Firestore), Hive, Open-Meteo API, local notifications
+## Features
+**Student side**
+- Sign up and log in with a YTU e-mail (`@std.yildiz.edu.tr`)
+- Choose at least 3 interests and enter the weekly class timetable (onboarding)
+- **For You:** events ranked by free time and interests, with a match score and the reason for each recommendation
+- Event detail, join / leave, and weather forecast for outdoor events
+- Reminder notification before a joined event (1 day by default, can be changed in Profile)
+- **My Calendar:** classes and joined events together
+- **Profile:** edit interests and timetable, see joined events and weekly free hours, log out
+- Works offline: an offline banner is shown and saved data is used; an error screen with "Try again" appears if events cannot be loaded
+
+**Club side**
+- A club admin activates the club panel with a one-time code from SKS (no shared password)
+- Create, edit and cancel events, see the participants
+- Manage up to 3 admins (hand over the club to new admins)
+
+**Responsive design:** on a tablet or a phone turned sideways, the menu moves to the left and For You shows the list and the event detail side by side.
+
+## How events are ranked
+Every event gets a **match score from 0 to 100**. For You lists events from the highest score to the lowest.
+
+```
+score = 100 × (0.50 × time + 0.35 × interest + 0.15 × popularity)
+```
+
+| Part | Weight | How it is calculated |
+|---|---|---|
+| **Time** | 50% | No class at that time = 1 · partly overlaps a class = 0.5 · fully overlaps a class = 0 |
+| **Interest** | 35% | Share of the event's tags that are in the student's interests (e.g. 1 of 2 tags = 0.5) |
+| **Popularity** | 15% | Participants ÷ capacity (e.g. 60 of 100 = 0.6) |
+
+**Example:** an event that does not overlap any class (1), has 1 of its 2 tags in the student's interests (0.5) and is 60% full (0.6) gets 100 × (0.50 + 0.175 + 0.09) = 76.5 → **77%**.
+
+Time has the biggest weight because in our survey 64% of students said class conflicts were the main reason they missed events. The event detail screen shows these reasons under "Why recommended?". The algorithm is in `lib/services/matching_service.dart` and is covered by unit tests in `test/matching_service_test.dart`.
+
+## Tech stack
+| Topic | What we used |
+|---|---|
+| Framework | Flutter 3.50.1, Dart 3.14 |
+| Architecture | MVVM (View · ViewModel · Repository) |
+| State management | flutter_riverpod 2.6 |
+| Navigation | go_router 17 (separate student and club shells) |
+| Remote database and login | Firebase Authentication, Cloud Firestore |
+| Local database | Hive (class timetable is kept on the phone and works offline) |
+| API / JSON | Open-Meteo weather API with `http` |
+| Notifications | flutter_local_notifications + timezone (Europe/Istanbul) |
+| Connectivity | connectivity_plus |
+| UI | Material 3, Google Fonts (Inter), Hero and animated transitions |
+
+## Setup
+**Requirements:** Flutter 3.50.1 (stable), Android Studio with an Android emulator or an Android phone (Android 7.0 / API 24 or newer), Java 17.
+
+```bash
+git clone https://github.com/elifagpnr/KampusAjanda.git
+cd KampusAjanda
+flutter pub get
+flutter run
+```
+
+- The Firebase project is already connected (`android/app/google-services.json` and `lib/firebase_options.dart` are in the repository), so no extra Firebase setup is needed.
+- To try it in a browser: `flutter run -d chrome`. Use Chrome DevTools (F12 → Ctrl+Shift+M) to see the phone layout.
+- To build the APK: `flutter build apk --release`. The file is created in `build/app/outputs/flutter-apk/app-release.apk`.
+- To test the reminder quickly during a demo: `flutter run --dart-define=DEMO_REMINDER_SECONDS=10` (the notification arrives 10 seconds after joining an event).
+
+## How data is stored
+| Firestore collection | Content |
+|---|---|
+| `users` | name, e-mail, interests, reminder time, club admin info |
+| `users/{uid}/courses` | weekly class timetable (also stored in Hive on the phone) |
+| `events` | event title, club, date, place, category, capacity, outdoor flag |
+| `users/{uid}/attending` | events the student joined |
+| `clubs` | club name and admins (max 3) |
+| `clubCodes` | one-time activation codes from SKS |
+
+## Screens
+<table><tr><td align="center"><img src="docs/screens/mockup/06-sana%20uygun-mockup.png" width="180"><br><sub>For You (home)</sub></td><td align="center"><img src="docs/screens/mockup/07.1-acik%20hava%20etkinlik%20detayi-mockup.png" width="180"><br><sub>Event detail (outdoor)</sub></td><td align="center"><img src="docs/screens/mockup/08-takvimim-mockup.png" width="180"><br><sub>Calendar</sub></td><td align="center"><img src="docs/screens/mockup/10-kul%C3%BCp%20paneli-mockup.png" width="180"><br><sub>Club panel</sub></td></tr></table>
+
+These are the design mockups. Screenshots of the finished app, the APK and the demo video will be added before the final presentation.
 
 ## Team
-| Name | Student ID | GitHub | Role |
-|---|---|---|---|
-| Elif Ağpınar | 24052090 | [@elifagpnr](https://github.com/elifagpnr) | UX, user flow, wireframes |
-| Zeynep Yüksel | 23052005 | [@z-yuksel](https://github.com/z-yuksel) | UI, mockups, prototype |
-| Nisa Ay | 23052069 | [@Nisa-Ay](https://github.com/Nisa-Ay) | Architecture, repository, submission |
+| Name | Student ID | GitHub | Role | Code |
+|---|---|---|---|---|
+| Elif Ağpınar | 24052090 | [@elifagpnr](https://github.com/elifagpnr) | UX, user flow, wireframes | Login and sign-up (1-3), interests (4), timetable + Hive (5), profile (9), offline and error states (06.1, 06.2), notifications, README |
+| Zeynep Yüksel | 23052005 | [@z-yuksel](https://github.com/z-yuksel) | UI, mockups, prototype | Theme, For You (6), event detail + weather (7, 7.1, 07.2), tablet / landscape (13) |
+| Nisa Ay | 23052069 | [@Nisa-Ay](https://github.com/Nisa-Ay) | Architecture, repository, submission | Project setup, router, Firebase, matching algorithm, calendar (8), club panel (9.1, 10, 10.1, 11, 12), APK |
 
-## 📌 Milestone deliverables
+## Milestone deliverables
 | Deliverable | Link |
 |---|---|
 | 1. Design justification (PDF) | [docs/1_design_justification.pdf](docs/1_design_justification.pdf) |
@@ -35,19 +107,22 @@ A Flutter app that brings all YTU campus events together in one place, helps stu
 
 The Figma file and the prototype can be viewed without logging in.
 
-## Screens
-<table><tr><td align="center"><img src="docs/screens/mockup/06-sana%20uygun-mockup.png" width="180"><br><sub>For You (home)</sub></td><td align="center"><img src="docs/screens/mockup/07.1-acik%20hava%20etkinlik%20detayi-mockup.png" width="180"><br><sub>Event detail (outdoor)</sub></td><td align="center"><img src="docs/screens/mockup/08-takvimim-mockup.png" width="180"><br><sub>Calendar</sub></td><td align="center"><img src="docs/screens/mockup/10-kul%C3%BCp%20paneli-mockup.png" width="180"><br><sub>Club panel</sub></td></tr></table>
-
-All wireframes and mockups are in [docs/screens](docs/screens) and in the Figma links above.
-
 ## Repository structure
 ```
-docs/
-├── 1_design_justification.pdf
-├── 2_user_flow.pdf
-├── 3_architecture_protocols.pdf
-├── design/      MVVM diagram (.drawio, .png)
-├── screens/     wireframe and mockup exports (PNG)
-├── source/      draft texts of the documents (the final versions are the PDFs)
-└── survey/      user survey questions and results (14 YTU students)
+lib/
+├── main.dart              starts Firebase, Hive and the app
+├── core/                  router, theme (colors, fonts), shared widgets
+├── models/                Event, UserProfile, Club, CourseSlot, ...
+├── services/              matching algorithm, notifications
+├── features/              one folder per feature: view / viewmodel / repository
+│   ├── auth/              screens 1-3
+│   ├── onboarding/        screens 4-5
+│   ├── events/            screens 6, 7, 13
+│   ├── calendar/          screen 8
+│   ├── profile/           screen 9
+│   └── club/              screens 9.1, 10, 10.1, 11, 12
+└── dev/                   test apps for development (not in the APK)
+test/                      unit tests (matching algorithm, calendar, event form)
+assets/images/             campus photo
+docs/                      milestone PDFs, wireframes, mockups, survey
 ```

@@ -4,28 +4,50 @@ import '../../../core/theme/app_colors.dart';
 
 /// Ekran 1-3'te ortak kullanılan parçalar (Elif).
 
-/// Lacivert zemin. Mockup'taki kampüs fotoğrafı eklenince buraya
-/// DecorationImage + lacivert katman olarak konacak.
+/// Ekran 1-3'ün arka planı: kampüs fotoğrafı + üstünde lacivert katman
+/// (yazılar fotoğrafın üstünde de okunabilsin diye, WCAG AA).
+/// Fotoğraf: assets/images/kampus.jpg (500 KB'tan küçük).
 class AuthBackground extends StatelessWidget {
   const AuthBackground({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF3A5274), AppColors.navy],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1) Fotoğraf: ekranı kaplar, taşan kısmı kesilir.
+        Image.asset(
+          'assets/images/kampus.jpg',
+          fit: BoxFit.cover,
+          // Fotoğraf bulunamazsa uygulama çökmesin, düz lacivert görünsün.
+          errorBuilder: (context, error, stack) => const ColoredBox(color: AppColors.navy),
         ),
-      ),
-      child: SizedBox.expand(child: child),
+        // 2) Soluk mavi katman: üstte fotoğraf görünür, altta butonlar için koyulaşır.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              // Figma'daki 01 ekranıyla aynı: üstte çok soluk, altta tam lacivert.
+              colors: [
+                AppColors.navy.withValues(alpha: 0.15),
+                AppColors.navy.withValues(alpha: 0.55),
+                AppColors.navy.withValues(alpha: 0.85),
+                AppColors.navy,
+              ],
+              stops: const [0.0, 0.59, 0.83, 1.0],
+            ),
+          ),
+        ),
+        // 3) Ekranın içeriği
+        child,
+      ],
     );
   }
 }
 
-/// Uygulama simgesi: pembe kare içinde ajanda.
+/// Uygulama logosu (Figma'daki ajanda logosu, assets/images/logo.png).
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
   final double size;
@@ -35,11 +57,26 @@ class AppLogo extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.bgPink,
         borderRadius: BorderRadius.circular(size * 0.25),
+        // Figma'daki gibi hafif gölge
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Icon(Icons.menu_book_rounded, color: AppColors.navy, size: size * 0.55),
+      child: Image.asset(
+        'assets/images/logo.png',
+        fit: BoxFit.cover,
+        // Resim bulunamazsa eski simge görünsün.
+        errorBuilder: (context, error, stack) =>
+            Icon(Icons.menu_book_rounded, color: AppColors.navy, size: size * 0.55),
+      ),
     );
   }
 }
