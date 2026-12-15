@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/gradient_background.dart';
 import '../../../core/widgets/interest_chip.dart';
+import '../../events/viewmodel/for_you_view_model.dart';
 import '../viewmodel/interests_view_model.dart';
 
 /// Ekran 04: İlgi Alanları (Elif)
@@ -19,6 +21,7 @@ class InterestsView extends ConsumerStatefulWidget {
 class _InterestsViewState extends ConsumerState<InterestsView> {
   // Seçili alanlar sadece bu ekranda lazım, o yüzden ekranın kendi durumunda tutuluyor.
   final _selected = <String>{};
+  bool _loadedOnce = false; // kayıtlı ilgi alanları sadece ilk açılışta seçili gelir
 
   void _toggle(String interest) {
     setState(() {
@@ -28,7 +31,13 @@ class _InterestsViewState extends ConsumerState<InterestsView> {
 
   Future<void> _continue() async {
     final ok = await ref.read(interestsViewModelProvider.notifier).save(_selected);
-    if (ok && mounted) context.go(AppRoutes.schedule); // ekran 4 → ekran 5
+    if (!ok || !mounted) return;
+    // Profil'den açıldıysa geri dön, kayıttan geldiyse ders programına (5) geç.
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.schedule);
+    }
   }
 
   @override
@@ -36,10 +45,19 @@ class _InterestsViewState extends ConsumerState<InterestsView> {
     final text = Theme.of(context).textTheme;
     final state = ref.watch(interestsViewModelProvider);
     final loading = state.isLoading;
+
+    // Daha önce kaydedilmiş ilgi alanları varsa (Profil'den düzenleme) seçili gelsin.
+    final profile = ref.watch(userProfileProvider).valueOrNull;
+    if (!_loadedOnce && profile != null) {
+      _loadedOnce = true;
+      _selected.addAll(profile.interests);
+    }
     final enough = _selected.length >= minInterests;
 
     return Scaffold(
-      body: SafeArea(
+      // Mockup'taki pembe → mavi arka plan
+      body: GradientBackground(
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
@@ -117,6 +135,7 @@ class _InterestsViewState extends ConsumerState<InterestsView> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
