@@ -5,8 +5,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/gradient_background.dart';
 import '../../../models/event.dart';
 import '../../../services/matching_service.dart';
+import '../../profile/viewmodel/profile_view_model.dart' show reminderLabel;
 import '../repository/weather_providers.dart';
 import '../viewmodel/event_detail_view_model.dart';
+import '../viewmodel/for_you_view_model.dart' show userProfileProvider;
 
 /// Ekran 07 / 07.1 / 07.2: Etkinlik Detayı (Zeynep)
 /// 07.1: açık hava etkinliğinde Open-Meteo'dan hava durumu.
@@ -37,11 +39,17 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
       return;
     }
     // 07.2: alttaki bildirim + Geri al
+    // Süre Profil'de seçilir (1 saat ... 1 hafta); yazı ona göre değişir.
+    final minutes = ref.read(userProfileProvider).valueOrNull?.reminderMinutes ?? 1440;
     messenger.showSnackBar(SnackBar(
       content: Text(_reminderOn
-          ? 'Takvime eklendi · 1 gün önce hatırlatılacak'
+          ? 'Takvime eklendi · ${reminderLabel(minutes)} önce hatırlatılacak'
           : 'Takvime eklendi'),
       action: SnackBarAction(label: 'Geri al', onPressed: vm.leave),
+      // "Geri al" butonu olunca Flutter bildirimi kendiliğinden kapatmıyor;
+      // 4 saniye görünüp kaybolsun.
+      persist: false,
+      duration: const Duration(seconds: 4),
     ));
   }
 
@@ -115,7 +123,8 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
                       if (!cancelled)
                         Card(
                         child: SwitchListTile(
-                          title: const Text('1 gün önce hatırlat'),
+                          title: Text(
+                              '${reminderLabel(ref.watch(userProfileProvider).valueOrNull?.reminderMinutes ?? 1440)} önce hatırlat'),
                           value: _reminderOn,
                           activeTrackColor: AppColors.navy,
                           // Katıldıktan sonra değiştirmek ayrı bir iş; şimdilik katılmadan önce seçilir.
