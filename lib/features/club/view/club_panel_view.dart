@@ -98,7 +98,7 @@ class ClubPanelView extends ConsumerWidget {
       ),
       const SizedBox(height: 8),
       OutlinedButton(
-        onPressed: () => ClubAdminsSheet.show(context),
+        onPressed: () => ClubAdminsSheet.show(context, data.club.id),
         child: const Text('Yetkilileri yönet'),
       ),
     ];
