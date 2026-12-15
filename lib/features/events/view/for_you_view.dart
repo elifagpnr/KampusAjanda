@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/router/adaptive_nav.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/event_card.dart';
@@ -10,14 +11,49 @@ import '../../../core/widgets/gradient_background.dart';
 import '../../../models/course_slot.dart';
 import '../../../services/matching_service.dart';
 import '../viewmodel/for_you_view_model.dart';
+import 'event_detail_view.dart';
 import 'widgets/events_loading_view.dart';
 
 /// Ekran 06: Sana Uygun (Zeynep)
-class ForYouView extends ConsumerWidget {
+/// 13: geniş ekranda (tablet / yatay telefon) solda liste, sağda seçili etkinliğin detayı.
+class ForYouView extends ConsumerStatefulWidget {
   const ForYouView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ForYouView> createState() => _ForYouViewState();
+}
+
+class _ForYouViewState extends ConsumerState<ForYouView> {
+  String? _selectedId; // geniş ekranda sağda açık olan etkinlik
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideLayout(context);
+    final list = _list(context, wide);
+    if (!wide) return list;
+
+    // İlk açılışta listenin ilk etkinliği seçili gelsin, sağ taraf boş kalmasın.
+    final results = ref.watch(forYouProvider).valueOrNull ?? const [];
+    final ids = results.map((r) => r.event.id).toList();
+    final selected = ids.contains(_selectedId) ? _selectedId : (ids.isEmpty ? null : ids.first);
+
+    return Row(
+      children: [
+        SizedBox(width: 420, child: list),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: selected == null
+              ? const GradientBackground(
+                  child: Center(child: Text('Bir etkinlik seç, ayrıntıları burada görünsün.')),
+                )
+              // key: seçim değişince sayfa baştan kurulsun (hatırlatma anahtarı vb. sıfırlansın).
+              : EventDetailView(key: ValueKey(selected), eventId: selected, embedded: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context, bool wide) {
     final text = Theme.of(context).textTheme;
     final profile = ref.watch(userProfileProvider).valueOrNull;
     final courses = ref.watch(myCoursesProvider).valueOrNull ?? const [];
@@ -97,7 +133,10 @@ class ForYouView extends ConsumerWidget {
                               event: r.event,
                               score: r.score,
                               fitStatus: _toFitStatus(r.timeFit),
-                              onTap: () => context.push(AppRoutes.event(r.event.id)),
+                              // Geniş ekranda sağ panelde aç, telefonda yeni sayfada.
+                              onTap: () => wide
+                                  ? setState(() => _selectedId = r.event.id)
+                                  : context.push(AppRoutes.event(r.event.id)),
                             ),
                           ),
                       ],

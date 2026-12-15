@@ -11,11 +11,15 @@ import '../viewmodel/event_detail_view_model.dart';
 /// Ekran 07 / 07.1 / 07.2: Etkinlik Detayı (Zeynep)
 /// 07.1: açık hava etkinliğinde Open-Meteo'dan hava durumu.
 /// 07.2: katıldıktan sonra "✓ Katılıyorsun" + "Geri al".
+/// 13: tablette Sana Uygun'un sağ panelinde de açılır (embedded: true).
 class EventDetailView extends ConsumerStatefulWidget {
-  const EventDetailView({super.key, required this.eventId});
+  const EventDetailView({super.key, required this.eventId, this.embedded = false});
 
   /// Adresten gelen etkinlik kimliği: /event/abc123 → 'abc123'
   final String eventId;
+
+  /// true: ayrı sayfa değil, tabletteki sağ panel. Geri oku ve Hero animasyonu olmaz.
+  final bool embedded;
 
   @override
   ConsumerState<EventDetailView> createState() => _EventDetailViewState();
@@ -45,7 +49,7 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
   Widget build(BuildContext context) {
     final eventAsync = ref.watch(eventDetailProvider(widget.eventId));
 
-    return Scaffold(
+    final page = Scaffold(
       body: eventAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Etkinlik yüklenemedi.\n$e')),
@@ -54,6 +58,8 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
             : _body(context, event),
       ),
     );
+    // Sağ panelde Hero kapalı: listedeki kartla aynı "tag" aynı sayfada iki kez olmasın.
+    return widget.embedded ? HeroMode(enabled: false, child: page) : page;
   }
 
   Widget _body(BuildContext context, Event event) {
@@ -71,7 +77,7 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                _Header(event: event),
+                _Header(event: event, showBack: !widget.embedded),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                   child: Column(
@@ -178,9 +184,10 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
 /// Üstteki lacivert alan: geri oku, kulüp adı, etkinlik adı.
 /// Hero: Sana Uygun'daki kartın harf kutusu buraya "uçarak" büyür.
 class _Header extends StatelessWidget {
-  const _Header({required this.event});
+  const _Header({required this.event, this.showBack = true});
 
   final Event event;
+  final bool showBack; // tabletteki sağ panelde geri oku yok
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +209,7 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const BackButton(color: Colors.white),
+              if (showBack) const BackButton(color: Colors.white) else const SizedBox(height: 48),
               const SizedBox(height: 28),
               Padding(
                 padding: const EdgeInsets.only(left: 12),
