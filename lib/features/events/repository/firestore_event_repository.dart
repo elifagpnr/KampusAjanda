@@ -36,6 +36,13 @@ class FirestoreEventRepository implements EventRepository {
   }
 
   @override
+  Stream<Event?> watchEvent(String eventId) {
+    return _events.doc(eventId).snapshots().map(
+          (doc) => doc.exists ? Event.fromJson(doc.id, doc.data()!) : null,
+        );
+  }
+
+  @override
   Future<void> attend(String eventId, bool reminderOn) {
     final attendRef = _myAttending.doc(eventId);
     final eventRef = _events.doc(eventId);
