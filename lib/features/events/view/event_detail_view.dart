@@ -62,6 +62,7 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
     final match = ref.watch(eventMatchProvider(event.id));
     final busy = ref.watch(attendViewModelProvider(event.id)).isLoading;
     final full = event.attendeeCount >= event.capacity;
+    final cancelled = event.isCancelled; // kulüp iptal ettiyse (ekran 12)
 
     return GradientBackground(
       child: Column(
@@ -82,6 +83,19 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
                       const SizedBox(height: 2),
                       Text('${event.location} · ${event.attendeeCount} / ${event.capacity} kişi',
                           style: text.bodyMedium),
+                      if (cancelled) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.redBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text('Bu etkinlik kulüp tarafından iptal edildi.',
+                              style: text.bodyMedium?.copyWith(color: AppColors.redText)),
+                        ),
+                      ],
                       if (event.isOutdoor) ...[
                         const SizedBox(height: 12),
                         _WeatherRow(time: event.startTime), // 07.1
@@ -91,7 +105,9 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
                         _WhyCard(match: match),
                       ],
                       const SizedBox(height: 14),
-                      Card(
+                      // İptal edilmiş etkinliğe hatırlatma anlamsız, anahtar gizlenir.
+                      if (!cancelled)
+                        Card(
                         child: SwitchListTile(
                           title: const Text('1 gün önce hatırlat'),
                           value: _reminderOn,
@@ -117,7 +133,17 @@ class _EventDetailViewState extends ConsumerState<EventDetailView> {
               child: SizedBox(
                 width: double.infinity,
                 height: 52,
-                child: attending
+                child: cancelled
+                    // İptal edilmiş: katılıyorsa takviminden kaldırabilir, katılmıyorsa buton kapalı.
+                    ? (attending
+                        ? OutlinedButton(
+                            onPressed: busy
+                                ? null
+                                : () => ref.read(attendViewModelProvider(event.id).notifier).leave(),
+                            child: const Text('Takvimimden kaldır'),
+                          )
+                        : const FilledButton(onPressed: null, child: Text('İptal edildi')))
+                    : attending
                     // 07.2: katılıyorsa yeşil, dokununca vazgeçer
                     ? OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
