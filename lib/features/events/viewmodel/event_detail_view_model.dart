@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/event.dart';
 import '../../../services/matching_service.dart';
+import '../../../services/notification_service.dart';
 import '../repository/event_providers.dart';
 import 'for_you_view_model.dart' show userProfileProvider, myCoursesProvider;
 
@@ -43,7 +44,14 @@ class AttendViewModel extends AutoDisposeFamilyAsyncNotifier<void, String> {
     state = await AsyncValue.guard(
       () => ref.read(eventRepositoryProvider).attend(arg, reminderOn),
     );
-    // TODO(Elif): başarılıysa NotificationService.schedule(...) burada çağrılacak.
+    // Katılım kaydedildiyse ve hatırlatma açıksa bildirimi planla (Elif).
+    if (!state.hasError && reminderOn) {
+      final event = ref.read(eventDetailProvider(arg)).valueOrNull;
+      final minutes = ref.read(userProfileProvider).valueOrNull?.reminderMinutes ?? 1440;
+      if (event != null) {
+        await ref.read(notificationServiceProvider).scheduleReminder(event, reminderMinutes: minutes);
+      }
+    }
     return !state.hasError;
   }
 
@@ -52,7 +60,8 @@ class AttendViewModel extends AutoDisposeFamilyAsyncNotifier<void, String> {
     state = await AsyncValue.guard(
       () => ref.read(eventRepositoryProvider).leave(arg),
     );
-    // TODO(Elif): başarılıysa NotificationService.cancel(arg) burada çağrılacak.
+    // Vazgeçildiyse planlanmış bildirimi iptal et (Elif).
+    if (!state.hasError) await ref.read(notificationServiceProvider).cancelReminder(arg);
     return !state.hasError;
   }
 }
