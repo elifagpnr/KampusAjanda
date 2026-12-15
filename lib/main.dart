@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
+import 'services/reminder_sync.dart';
 
 /// Uygulamanın başlangıç noktası.
 /// Sıra önemli: önce Flutter motoru, sonra Firebase ve Hive hazırlanır,
@@ -28,6 +29,8 @@ class KampusAjandaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    // Kulüp etkinliği iptal eder ya da saatini değiştirirse hatırlatmayı güncelle (Elif).
+    ref.watch(reminderSyncProvider);
 
     return MaterialApp.router(
       title: 'KampüsAjanda',

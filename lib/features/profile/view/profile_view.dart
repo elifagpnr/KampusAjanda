@@ -110,11 +110,13 @@ class ProfileView extends ConsumerWidget {
                   trailing: 'Aç',
                   onTap: () => context.go(AppRoutes.clubPanel),
                 ),
-              _ProfileRow(
-                title: 'Kulüp hesabını etkinleştir',
-                trailing: 'Kod gir',
-                onTap: () => ClubActivateSheet.show(context),
-              ),
+              // Zaten yetkiliyse kod girmesine gerek yok, satır gizlenir.
+              if (!profile.isClubAdmin)
+                _ProfileRow(
+                  title: 'Kulüp hesabını etkinleştir',
+                  trailing: 'Kod gir',
+                  onTap: () => ClubActivateSheet.show(context),
+                ),
               const SizedBox(height: 8),
 
               // --- Çıkış ---
