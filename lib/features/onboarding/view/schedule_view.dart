@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/gradient_background.dart';
 import '../repository/schedule_providers.dart';
 import '../viewmodel/schedule_view_model.dart';
 
@@ -18,6 +19,9 @@ class ScheduleView extends ConsumerStatefulWidget {
 }
 
 class _ScheduleViewState extends ConsumerState<ScheduleView> {
+  // Boş hücre: mockup'taki açık gri (arka plan geçişinin üstünde de görünsün diye yarı saydam)
+  static final _emptyCell = AppColors.border.withValues(alpha: 0.5);
+
   final _selected = <Cell>{};
   bool _loadedOnce = false; // kayıtlı program sadece ilk açılışta ızgaraya konur
 
@@ -29,7 +33,13 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
 
   Future<void> _save() async {
     final ok = await ref.read(scheduleViewModelProvider.notifier).save(_selected);
-    if (ok && mounted) context.go(AppRoutes.forYou); // ekran 5 → ekran 6
+    if (!ok || !mounted) return;
+    // Profil'den açıldıysa geri dön, kayıttan geldiyse Sana Uygun'a (6) geç.
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.forYou);
+    }
   }
 
   @override
@@ -46,7 +56,9 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     }
 
     return Scaffold(
-      body: SafeArea(
+      // Mockup'taki pembe → mavi arka plan
+      body: GradientBackground(
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
@@ -111,6 +123,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -160,7 +173,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
-          color: selected ? AppColors.navy : AppColors.bgBlue,
+          color: selected ? AppColors.navy : _emptyCell,
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -186,6 +199,6 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
             Text(label, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
           ]),
         );
-    return Row(children: [item(AppColors.navy, 'Ders'), item(AppColors.bgBlue, 'Boş')]);
+    return Row(children: [item(AppColors.navy, 'Ders'), item(_emptyCell, 'Boş')]);
   }
 }
