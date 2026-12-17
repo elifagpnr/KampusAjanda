@@ -35,6 +35,7 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
   int _visible = _pageSize;
   bool _loadingMore = false;
   final _scroll = ScrollController();
+  final _search = TextEditingController(); // arama kutusu
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
   @override
   void dispose() {
     _scroll.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -71,6 +73,11 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
   Widget build(BuildContext context) {
     // Filtre (Bugün / Bu hafta / Tümü) değişince liste yine ilk 8 kartla başlasın.
     ref.listen(forYouFilterProvider, (_, _) => setState(() {
+          _visible = _pageSize;
+          _loadingMore = false;
+        }));
+    // Arama metni değişince de liste ilk 5 kartla başlasın.
+    ref.listen(forYouQueryProvider, (_, _) => setState(() {
           _visible = _pageSize;
           _loadingMore = false;
         }));
@@ -130,6 +137,31 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                 const SizedBox(height: 6),
                 _DayStrip(courses: courses, day: DateTime.now().weekday),
                 const SizedBox(height: 14),
+                // Etkinlik adına göre arama (büyük-küçük harf ve Türkçe karakter farkı yok).
+                Semantics(
+                  label: 'Etkinlik adına göre ara',
+                  textField: true,
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Etkinlik ara',
+                      prefixIcon: const Icon(Icons.search, color: AppColors.navy),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Aramayı temizle',
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                _search.clear();
+                                ref.read(forYouQueryProvider.notifier).state = '';
+                              },
+                            ),
+                    ),
+                    onChanged: (v) => ref.read(forYouQueryProvider.notifier).state = v,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -137,6 +169,7 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                       (ForYouFilter.today, 'Bugün'),
                       (ForYouFilter.thisWeek, 'Bu hafta'),
                       (ForYouFilter.all, 'Tümü'),
+                      (ForYouFilter.newest, 'Yeni'), // son eklenenler
                     ])
                       ChoiceChip(
                         label: Text(label),
@@ -152,7 +185,11 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                 ),
                 const SizedBox(height: 14),
                 // "Tümünü gör" butonu kaldırıldı: üstteki "Tümü" çipiyle aynı işi yapıyordu.
-                Text('Sana en uygun etkinlikler', style: text.titleMedium),
+                Text(
+                    filter == ForYouFilter.newest
+                        ? 'Son eklenen etkinlikler'
+                        : 'Sana en uygun etkinlikler',
+                    style: text.titleMedium),
                 const SizedBox(height: 6),
                 ...results.when(
                   loading: () => const [EventsLoadingView()], // 06.3 (Nisa)
@@ -164,7 +201,10 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
                       ? [
                           Padding(
                             padding: const EdgeInsets.all(24),
-                            child: Text('Bu aralıkta etkinlik yok.',
+                            child: Text(
+                                ref.watch(forYouQueryProvider).trim().isEmpty
+                                    ? 'Bu aralıkta etkinlik yok.'
+                                    : 'Aramana uyan etkinlik yok.',
                                 textAlign: TextAlign.center, style: text.bodyMedium),
                           ),
                         ]
