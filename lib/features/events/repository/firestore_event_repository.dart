@@ -82,7 +82,12 @@ class FirestoreEventRepository implements EventRepository {
 
   // Kulüp tarafı (Nisa, ekran 11-12).
   @override
-  Future<void> createEvent(Event event) => _events.add(event.toJson());
+  Future<void> createEvent(Event event) => _events.add({
+        ...event.toJson(),
+        // Oluşturulma zamanını telefon değil Firestore sunucusu yazar:
+        // telefonun saati yanlış olsa da "son eklenenler" doğru sıralanır.
+        'createdAt': FieldValue.serverTimestamp(),
+      });
 
   @override
   Future<void> updateEvent(Event event) {

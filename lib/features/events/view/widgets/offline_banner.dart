@@ -26,8 +26,11 @@ class OfflineBanner extends ConsumerWidget {
     final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
 
     // AnimatedSize: bant açılıp kapanırken yumuşakça kayar.
+    // Telefonda animasyonlar kapalıysa bant kaymadan, anında açılır / kapanır.
     return AnimatedSize(
-      duration: const Duration(milliseconds: 250),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
       child: online
           ? const SizedBox(width: double.infinity)
           : Semantics(

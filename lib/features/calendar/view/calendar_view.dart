@@ -7,6 +7,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/tr_date.dart';
 import '../../../core/widgets/gradient_background.dart';
 import '../../../models/event.dart';
+import '../../events/repository/event_providers.dart' show myAttendanceProvider;
+import '../../onboarding/repository/schedule_providers.dart' show savedScheduleProvider;
 import '../../onboarding/viewmodel/schedule_view_model.dart' show scheduleDays, scheduleHours;
 import '../viewmodel/calendar_view_model.dart';
 
@@ -24,29 +26,43 @@ class CalendarView extends ConsumerWidget {
     return Scaffold(
       body: GradientBackground(
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              Text('Takvimim', style: text.headlineMedium),
-              Text('Dersler ve etkinlikler',
-                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
-              const SizedBox(height: 8),
-              ...calendar.when<List<Widget>>(
-                loading: () => const [
-                  Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ],
-                error: (e, _) => [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('Takvim yüklenemedi.\n$e', textAlign: TextAlign.center),
-                  ),
-                ],
-                data: (d) => _content(context, ref, d),
-              ),
-            ],
+          // Aşağı çekip bırakınca katıldıkların ve ders programı yeniden okunur.
+          child: RefreshIndicator(
+            color: AppColors.navy,
+            onRefresh: () async {
+              ref.invalidate(myAttendanceProvider);
+              ref.invalidate(savedScheduleProvider);
+              try {
+                await ref.read(myAttendanceProvider.future);
+              } catch (_) {
+                // İnternet yoksa işaret kapansın; ekran hata mesajını gösterir.
+              }
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                Text('Takvimim', style: text.headlineMedium),
+                Text('Dersler ve etkinlikler',
+                    style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                const SizedBox(height: 8),
+                ...calendar.when<List<Widget>>(
+                  loading: () => const [
+                    Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  ],
+                  error: (e, _) => [
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('Takvim yüklenemedi.\n$e', textAlign: TextAlign.center),
+                    ),
+                  ],
+                  data: (d) => _content(context, ref, d),
+                ),
+              ],
+            ),
           ),
         ),
       ),

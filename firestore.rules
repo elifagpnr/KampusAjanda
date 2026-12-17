@@ -76,12 +76,13 @@ service cloud.firestore {
       // 11: sadece o kulübün yetkilisi; yeni etkinlik 0 katılımcıyla ve iptal edilmemiş başlar.
       allow create: if isClubAdmin(request.resource.data.clubId)
         && request.resource.data.attendeeCount == 0
-        && request.resource.data.get('isCancelled', false) == false;
+        && request.resource.data.get('isCancelled', false) == false
+        && request.resource.data.createdAt == request.time; // sunucu saati, uydurulamaz
 
       // 12: düzenle / iptal et. Kulübü ve katılımcı sayısını değiştiremez,
       // kapasiteyi katılan sayısının altına indiremez.
       allow update: if isClubAdmin(resource.data.clubId)
-        && !changed().hasAny(['clubId', 'clubName', 'attendeeCount'])
+        && !changed().hasAny(['clubId', 'clubName', 'attendeeCount', 'createdAt'])
         && request.resource.data.capacity >= resource.data.attendeeCount;
 
       // 7: "Katılıyorum" / "Geri al". Sayı sadece 1 artıp azalabilir ve aynı anda

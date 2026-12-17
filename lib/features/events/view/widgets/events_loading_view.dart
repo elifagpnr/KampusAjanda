@@ -23,6 +23,21 @@ class _EventsLoadingViewState extends State<EventsLoadingView>
     duration: const Duration(milliseconds: 900),
   )..repeat(reverse: true);
 
+  /// Telefonda "animasyonları kaldır" açık mı? (Ayarlar > Erişilebilirlik)
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Ayar açıksa yanıp sönme durur; kapatılırsa yeniden başlar.
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose(); // ekran kapanınca animasyonu durdur
@@ -31,20 +46,24 @@ class _EventsLoadingViewState extends State<EventsLoadingView>
 
   @override
   Widget build(BuildContext context) {
+    final cards = Column(
+      children: [
+        for (var i = 0; i < widget.count; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: _SkeletonCard(),
+          ),
+      ],
+    );
     return Semantics(
       label: 'Etkinlikler yükleniyor',
-      child: FadeTransition(
-        opacity: Tween(begin: 0.45, end: 1.0).animate(_controller),
-        child: Column(
-          children: [
-            for (var i = 0; i < widget.count; i++)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: _SkeletonCard(),
-              ),
-          ],
-        ),
-      ),
+      // Animasyonlar kapalıysa iskelet kartlar sabit durur (yanıp sönmez).
+      child: _reduceMotion
+          ? cards
+          : FadeTransition(
+              opacity: Tween(begin: 0.45, end: 1.0).animate(_controller),
+              child: cards,
+            ),
     );
   }
 }

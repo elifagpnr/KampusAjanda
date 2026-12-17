@@ -42,9 +42,13 @@ class EventCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Hero(
-                tag: 'event-${event.id}', // ekran 7'deki aynı tag ile animasyon
-                child: _Initial(title: event.title),
+              // Animasyonlar kapalıysa kart → detay "uçma" animasyonu yapılmaz.
+              HeroMode(
+                enabled: !MediaQuery.disableAnimationsOf(context),
+                child: Hero(
+                  tag: 'event-${event.id}', // ekran 7'deki aynı tag ile animasyon
+                  child: _Initial(title: event.title),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

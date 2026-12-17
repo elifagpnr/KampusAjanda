@@ -18,6 +18,7 @@ class Event {
     required this.attendeeCount,
     required this.isOutdoor,
     this.isCancelled = false,
+    this.createdAt,
   });
 
   final String id;
@@ -38,6 +39,10 @@ class Event {
   /// takviminde "İptal edildi" olarak görebilsin diye.
   final bool isCancelled;
 
+  /// Etkinliğin oluşturulduğu an. Telefonun saati değil, Firestore sunucusunun saati
+  /// (FieldValue.serverTimestamp). "Son eklenenler" sıralaması için. Eski belgelerde yok (null).
+  final DateTime? createdAt;
+
   /// Firestore'dan gelen veriyi Event nesnesine çevirir.
   /// id belge adıdır, verinin içinde değil; o yüzden ayrı verilir.
   factory Event.fromJson(String id, Map<String, dynamic> json) {
@@ -56,10 +61,13 @@ class Event {
       attendeeCount: json['attendeeCount'] as int,
       isOutdoor: json['isOutdoor'] as bool,
       isCancelled: json['isCancelled'] as bool? ?? false, // eski belgelerde alan yok
+      // Sunucu saati yazılırken telefonda bir an null görünebilir.
+      createdAt: (json['createdAt'] as Timestamp?)?.toDate(),
     );
   }
 
-  /// Event nesnesini Firestore'a yazılacak hale getirir (id hariç).
+  /// Event nesnesini Firestore'a yazılacak hale getirir (id ve createdAt hariç;
+  /// createdAt'i oluşturulurken sunucu yazar, sonra hiç değişmez).
   Map<String, dynamic> toJson() {
     return {
       'title': title,
