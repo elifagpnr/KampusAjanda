@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/event.dart';
 import '../../../services/matching_service.dart';
 import '../../../services/notification_service.dart';
+import '../../auth/repository/current_user_provider.dart';
 import '../repository/event_providers.dart';
 import 'for_you_view_model.dart' show userProfileProvider, myCoursesProvider;
 
@@ -10,9 +11,13 @@ import 'for_you_view_model.dart' show userProfileProvider, myCoursesProvider;
 /// ".family": her etkinlik kimliği için ayrı çalışır (/event/:id).
 
 /// Etkinliğin kendisi, canlı.
-final eventDetailProvider = StreamProvider.family<Event?, String>(
-  (ref, eventId) => ref.watch(eventRepositoryProvider).watchEvent(eventId),
-);
+final eventDetailProvider = StreamProvider.family<Event?, String>((ref, eventId) {
+  // Giriş / çıkış olunca baştan okunur (çıkışta "izin yok" hatasında takılmasın).
+  final auth = ref.watch(currentUidProvider);
+  if (auth.isWaiting) return const Stream.empty();
+  if (auth.valueOrNull == null) return Stream.value(null);
+  return ref.watch(eventRepositoryProvider).watchEvent(eventId);
+});
 
 /// Öğrenci bu etkinliğe katılıyor mu? (07 "Katılıyorum" ↔ 07.2 "Katılıyorsun")
 final isAttendingProvider = Provider.family<bool, String>((ref, eventId) {

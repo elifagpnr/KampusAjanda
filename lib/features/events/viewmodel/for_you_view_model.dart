@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/user_profile.dart';
 import '../../../services/matching_service.dart';
+import '../../auth/repository/current_user_provider.dart';
 import '../../onboarding/repository/schedule_providers.dart';
 import '../repository/event_providers.dart';
 
@@ -15,11 +15,12 @@ enum ForYouFilter { today, thisWeek, all }
 
 final forYouFilterProvider = StateProvider<ForYouFilter>((ref) => ForYouFilter.today);
 
-String? get _uid => FirebaseAuth.instance.currentUser?.uid;
-
 // GEÇİCİ: Elif'in profil okuması (ekran 9) gelince değiştirilebilir.
 final userProfileProvider = StreamProvider<UserProfile?>((ref) {
-  final uid = _uid;
+  // Giriş / çıkış olunca kendiliğinden yeni kullanıcı için baştan okunur.
+  final auth = ref.watch(currentUidProvider);
+  if (auth.isWaiting) return const Stream.empty();
+  final uid = auth.valueOrNull;
   if (uid == null) return Stream.value(null);
   return FirebaseFirestore.instance.collection('users').doc(uid).snapshots().map(
         (doc) => doc.exists ? UserProfile.fromJson(doc.id, doc.data()!) : null,

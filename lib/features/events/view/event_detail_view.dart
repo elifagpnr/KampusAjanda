@@ -223,7 +223,7 @@ class _Header extends StatelessWidget {
       tag: 'event-${event.id}', // EventCard'daki tag ile aynı olmalı
       // Uçuş sırasında sadece lacivert kutu uçar. Yazılar uçmaz, çünkü küçük kutuya
       // sığmayıp sarı-siyah "taşma" şeridi çıkarıyorlardı (Profil > Katıldıklarım'da görüldü).
-      flightShuttleBuilder: (_, __, ___, ____, _____) => Container(
+      flightShuttleBuilder: (_, _, _, _, _) => Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
