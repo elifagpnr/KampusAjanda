@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/event.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/tr_date.dart';
 import 'fit_badge.dart';
 import 'match_circle.dart';
 
@@ -28,7 +29,9 @@ class EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final time = '${DateFormat('HH:mm').format(event.startTime)}-'
+    // "Bugün · 12:15-13:30": liste birden çok günü gösterdiği için gün de yazılır.
+    final time = '${trRelativeDay(event.startTime)} · '
+        '${DateFormat('HH:mm').format(event.startTime)}-'
         '${DateFormat('HH:mm').format(event.endTime)}';
 
     return Card(
