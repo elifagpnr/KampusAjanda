@@ -66,7 +66,7 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
   @override
   Widget build(BuildContext context) {
     // Filtre (Bugün / Bu hafta / Tümü) değişince liste yine ilk 8 kartla başlasın.
-    ref.listen(forYouFilterProvider, (_, __) => setState(() {
+    ref.listen(forYouFilterProvider, (_, _) => setState(() {
           _visible = _pageSize;
           _loadingMore = false;
         }));

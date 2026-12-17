@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/club.dart';
 import '../../../models/event.dart';
+import '../../auth/repository/current_user_provider.dart';
 import '../../events/viewmodel/for_you_view_model.dart' show userProfileProvider;
 import '../repository/club_providers.dart';
 
@@ -21,13 +22,20 @@ class ClubPanelData {
 }
 
 /// Bir kulübün bilgisi ve etkinlikleri. ".family": kulüp kimliğine göre ayrı ayrı.
-final clubProvider = StreamProvider.family<Club?, String>(
-  (ref, clubId) => ref.watch(clubRepositoryProvider).watchClub(clubId),
-);
+/// İkisi de giriş / çıkış olunca baştan okunur (çıkışta "izin yok" hatasında takılmasın).
+final clubProvider = StreamProvider.family<Club?, String>((ref, clubId) {
+  final auth = ref.watch(currentUidProvider);
+  if (auth.isWaiting) return const Stream.empty();
+  if (auth.valueOrNull == null) return Stream.value(null);
+  return ref.watch(clubRepositoryProvider).watchClub(clubId);
+});
 
-final clubEventsProvider = StreamProvider.family<List<Event>, String>(
-  (ref, clubId) => ref.watch(clubRepositoryProvider).watchClubEvents(clubId),
-);
+final clubEventsProvider = StreamProvider.family<List<Event>, String>((ref, clubId) {
+  final auth = ref.watch(currentUidProvider);
+  if (auth.isWaiting) return const Stream.empty();
+  if (auth.valueOrNull == null) return Stream.value(const []);
+  return ref.watch(clubRepositoryProvider).watchClubEvents(clubId);
+});
 
 /// Ekran 10'un ViewModel'i (Nisa).
 /// data(null) → kullanıcı kulüp yetkilisi değil (adminClubId boş).
