@@ -22,6 +22,19 @@ const adminEmail = 'demo.kulup@std.yildiz.edu.tr';
 /// Ekran 9.1'de denemek için kulüp kodu (mockup'taki kod). Müzik Kulübü'ne ait.
 const demoClubCode = 'K7Q2M4XA';
 
+/// Her kulübün SKS kodu (9.1). Müzik'inki yukarıdaki demo kodu; diğer kulüplerin
+/// yetkilisi yok, kodu ilk kullanan kişi o kulübün başkanı olur (sunumda canlı gösterim için).
+/// Karışmasın diye 0/O ve 1/I gibi benzer karakterler kullanılmadı.
+const clubCodes = {
+  'muzik': demoClubCode,
+  'yazilim': 'YZ4P8KTM',
+  'ieee': 'EE7R3NWQ',
+  'isletme': 'SL5H9BVD',
+  'girisimcilik': 'GR6C2XJL',
+  'astronomi': 'AS8F4YQP',
+  'cevre': 'CV3M7TRK',
+};
+
 /// Kulüpler: id → ad. Müzik ve Yazılım mockup'tan, diğerleri gerçek YTÜ kulüpleri.
 const _clubs = {
   'muzik': 'YTÜ Müzik Kulübü',
@@ -166,14 +179,16 @@ Future<void> seedDemoData({required void Function(String) log}) async {
       batch.set(db.collection('clubs').doc(id), club.toJson());
     });
 
-    // 3) Kulüp kodu (9.1 testi): kullanılmamış, 30 gün geçerli.
-    final code = ClubCode(
-      code: demoClubCode,
-      clubId: 'muzik',
-      isUsed: false,
-      expiresAt: DateTime.now().add(const Duration(days: 30)),
-    );
-    batch.set(db.collection('clubCodes').doc(code.code), code.toJson());
+    // 3) Kulüp kodları (9.1): her kulübe bir tane, kullanılmamış, 30 gün geçerli.
+    clubCodes.forEach((clubId, value) {
+      final code = ClubCode(
+        code: value,
+        clubId: clubId,
+        isUsed: false,
+        expiresAt: DateTime.now().add(const Duration(days: 30)),
+      );
+      batch.set(db.collection('clubCodes').doc(code.code), code.toJson());
+    });
 
     // 4) Kullanıcı belgeleri
     batch.set(
@@ -223,7 +238,7 @@ Future<void> seedDemoData({required void Function(String) log}) async {
     }
 
     await batch.commit();
-    log('✓ ${_clubs.length} kulüp, ${events.length} etkinlik, 1 kulüp kodu ($demoClubCode), '
+    log('✓ ${_clubs.length} kulüp, ${events.length} etkinlik, ${clubCodes.length} kulüp kodu (Müzik: $demoClubCode), '
         '${courses.length} ders yüklendi.');
 
     await FirebaseAuth.instance.signOut();
