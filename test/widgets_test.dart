@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampus_ajanda/core/utils/tr_date.dart';
 import 'package:kampus_ajanda/core/widgets/event_card.dart';
 import 'package:kampus_ajanda/core/widgets/fit_badge.dart';
 import 'package:kampus_ajanda/features/events/view/widgets/offline_banner.dart';
@@ -39,7 +40,7 @@ void main() {
     )));
 
     expect(find.text('Flutter Workshop'), findsOneWidget);
-    expect(find.text('12:15-13:30'), findsOneWidget);
+    expect(find.textContaining('12:15-13:30'), findsOneWidget); // "<gün> · 12:15-13:30"
     expect(find.text('KMF B-201'), findsOneWidget);
     expect(find.text('%92'), findsOneWidget);
     expect(find.text('Boşluğuna uyuyor'), findsOneWidget);
@@ -88,5 +89,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Çevrimdışısın'), findsNothing);
+  });
+
+  test('Kartın gün yazısı: Bugün, Yarın, sonra gün ve tarih', () {
+    final now = DateTime(2026, 12, 17, 18, 0); // Perşembe
+    expect(trRelativeDay(DateTime(2026, 12, 17, 20, 0), now: now), 'Bugün');
+    expect(trRelativeDay(DateTime(2026, 12, 18, 9, 0), now: now), 'Yarın');
+    expect(trRelativeDay(DateTime(2026, 12, 19, 10, 0), now: now), 'Cumartesi 19 Aralık');
   });
 }
