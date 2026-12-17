@@ -233,8 +233,12 @@ Future<void> seedDemoData({required void Function(String) log}) async {
 
     // 6) Etkinlikler
     final events = _events();
-    for (final ev in events) {
-      batch.set(db.collection('events').doc(ev.id), ev.toJson());
+    for (var i = 0; i < events.length; i++) {
+      batch.set(db.collection('events').doc(events[i].id), {
+        ...events[i].toJson(),
+        // "Son eklenenler" için: her etkinlik bir öncekinden 5 saat önce eklenmiş gibi.
+        'createdAt': Timestamp.fromDate(DateTime.now().subtract(Duration(hours: 5 * i))),
+      });
     }
 
     await batch.commit();

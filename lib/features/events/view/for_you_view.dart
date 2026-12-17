@@ -54,7 +54,11 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
     final total = ref.read(forYouProvider).valueOrNull?.length ?? 0;
     if (_loadingMore || _visible >= total || _scroll.position.extentAfter > 40) return;
     setState(() => _loadingMore = true);
-    Future.delayed(const Duration(milliseconds: 600), () {
+    // Animasyonlar kapalıysa bekletmeden hemen ekle.
+    final wait = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 600);
+    Future.delayed(wait, () {
       if (!mounted) return;
       setState(() {
         _visible += _pageSize;
@@ -106,97 +110,116 @@ class _ForYouViewState extends ConsumerState<ForYouView> {
     return Scaffold(
       body: GradientBackground(
         child: SafeArea(
-          child: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              const OfflineBanner(), // 06.1 (Elif): internet yokken üstte kırmızı bant
-              Text(firstName.isEmpty ? 'Merhaba' : 'Merhaba, $firstName',
-                  style: text.headlineMedium),
-              Text('${_trDate(DateTime.now())} | Boş saatlerine göre sıralandı',
-                  style: text.bodySmall),
-              const SizedBox(height: 14),
-              Text('Bugünkü programın', style: text.labelSmall),
-              const SizedBox(height: 6),
-              _DayStrip(courses: courses, day: DateTime.now().weekday),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final (f, label) in const [
-                    (ForYouFilter.today, 'Bugün'),
-                    (ForYouFilter.thisWeek, 'Bu hafta'),
-                    (ForYouFilter.all, 'Tümü'),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: filter == f,
-                      showCheckmark: false,
-                      selectedColor: AppColors.navy,
-                      labelStyle: TextStyle(
-                          color: filter == f ? Colors.white : AppColors.navy),
-                      onSelected: (_) =>
-                          ref.read(forYouFilterProvider.notifier).state = f,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              // "Tümünü gör" butonu kaldırıldı: üstteki "Tümü" çipiyle aynı işi yapıyordu.
-              Text('Sana en uygun etkinlikler', style: text.titleMedium),
-              const SizedBox(height: 6),
-              ...results.when(
-                loading: () => const [EventsLoadingView()], // 06.3 (Nisa)
-                // 06.2 (Elif): "Tekrar dene" etkinlikleri yeniden ister.
-                error: (e, _) => [
-                  EventsErrorView(onRetry: () => ref.invalidate(upcomingEventsProvider)),
-                ],
-                data: (list) => list.isEmpty
-                    ? [
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text('Bu aralıkta etkinlik yok.',
-                              textAlign: TextAlign.center, style: text.bodyMedium),
-                        ),
-                      ]
-                    : [
-                        for (final r in list.take(_visible))
+          // Aşağı çekip bırakınca etkinlikler ve ders programı yeniden okunur.
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            color: AppColors.navy,
+            child: ListView(
+              controller: _scroll,
+              // Liste kısa olsa da çekilebilsin (yenileme için şart).
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                const OfflineBanner(), // 06.1 (Elif): internet yokken üstte kırmızı bant
+                Text(firstName.isEmpty ? 'Merhaba' : 'Merhaba, $firstName',
+                    style: text.headlineMedium),
+                Text('${_trDate(DateTime.now())} | Boş saatlerine göre sıralandı',
+                    style: text.bodySmall),
+                const SizedBox(height: 14),
+                Text('Bugünkü programın', style: text.labelSmall),
+                const SizedBox(height: 6),
+                _DayStrip(courses: courses, day: DateTime.now().weekday),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (f, label) in const [
+                      (ForYouFilter.today, 'Bugün'),
+                      (ForYouFilter.thisWeek, 'Bu hafta'),
+                      (ForYouFilter.all, 'Tümü'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: filter == f,
+                        showCheckmark: false,
+                        selectedColor: AppColors.navy,
+                        labelStyle: TextStyle(
+                            color: filter == f ? Colors.white : AppColors.navy),
+                        onSelected: (_) =>
+                            ref.read(forYouFilterProvider.notifier).state = f,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // "Tümünü gör" butonu kaldırıldı: üstteki "Tümü" çipiyle aynı işi yapıyordu.
+                Text('Sana en uygun etkinlikler', style: text.titleMedium),
+                const SizedBox(height: 6),
+                ...results.when(
+                  loading: () => const [EventsLoadingView()], // 06.3 (Nisa)
+                  // 06.2 (Elif): "Tekrar dene" etkinlikleri yeniden ister.
+                  error: (e, _) => [
+                    EventsErrorView(onRetry: () => ref.invalidate(upcomingEventsProvider)),
+                  ],
+                  data: (list) => list.isEmpty
+                      ? [
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: EventCard(
-                              event: r.event,
-                              score: r.score,
-                              fitStatus: _toFitStatus(r.timeFit),
-                              // Geniş ekranda sağ panelde aç, telefonda yeni sayfada.
-                              onTap: () => wide
-                                  ? setState(() => _selectedId = r.event.id)
-                                  : context.push(AppRoutes.event(r.event.id)),
-                            ),
+                            padding: const EdgeInsets.all(24),
+                            child: Text('Bu aralıkta etkinlik yok.',
+                                textAlign: TextAlign.center, style: text.bodyMedium),
                           ),
-                        // Daha gösterilecek kart varsa: yükleniyorsa dönen işaret, değilse ipucu.
-                        if (_visible < list.length)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Center(
-                              child: _loadingMore
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                                    )
-                                  : Text(
-                                      '${list.length - _visible} etkinlik daha · aşağı kaydır',
-                                      style: text.bodySmall
-                                          ?.copyWith(color: AppColors.textSecondary),
-                                    ),
+                        ]
+                      : [
+                          for (final r in list.take(_visible))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: EventCard(
+                                event: r.event,
+                                score: r.score,
+                                fitStatus: _toFitStatus(r.timeFit),
+                                // Geniş ekranda sağ panelde aç, telefonda yeni sayfada.
+                                onTap: () => wide
+                                    ? setState(() => _selectedId = r.event.id)
+                                    : context.push(AppRoutes.event(r.event.id)),
+                              ),
                             ),
-                          ),
-                      ],
-              ),
-            ],
+                          // Daha gösterilecek kart varsa: yükleniyorsa dönen işaret, değilse ipucu.
+                          if (_visible < list.length)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: _loadingMore
+                                    ? const SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                                      )
+                                    : Text(
+                                        '${list.length - _visible} etkinlik daha · aşağı kaydır',
+                                        style: text.bodySmall
+                                            ?.copyWith(color: AppColors.textSecondary),
+                                      ),
+                              ),
+                            ),
+                        ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Aşağı çekip yenileme: verileri baştan iste, gelene kadar dönen işaret kalsın.
+  Future<void> _refresh() async {
+    ref.invalidate(upcomingEventsProvider);
+    ref.invalidate(myCoursesProvider);
+    setState(() => _visible = _pageSize); // liste yine ilk 5 kartla başlasın
+    try {
+      await ref.read(upcomingEventsProvider.future);
+    } catch (_) {
+      // İnternet yoksa: hata ekranı (06.2) zaten gösteriliyor, işaret kapansın.
+    }
   }
 }
 
@@ -259,12 +282,17 @@ class _DayStripState extends State<_DayStrip> {
   }
 
   /// Oka basınca o yöne yarım ekran kaydır.
-  void _nudge(double dir) => _scroll.animateTo(
-        (_scroll.offset + dir * _scroll.position.viewportDimension * 0.6)
-            .clamp(0, _scroll.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
+  /// Animasyonlar kapalıysa kaymadan direkt atlar.
+  void _nudge(double dir) {
+    final target = (_scroll.offset + dir * _scroll.position.viewportDimension * 0.6)
+        .clamp(0.0, _scroll.position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      _scroll.animateTo(target,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
