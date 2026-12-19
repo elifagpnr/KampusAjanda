@@ -1,16 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../../models/course_slot.dart';
+import 'schedule_local_store.dart';
 import 'schedule_repository.dart';
 
 /// Ders programını iki yerde tutar:
 ///  - Firestore: users/{uid}/courses/{gün-saat}  → asıl kayıt, her cihazdan erişilir
 ///  - Hive ('schedule' kutusu, anahtar = uid)    → telefondaki kopya, internet yokken okunur
 class HiveFirestoreScheduleRepository implements ScheduleRepository {
-  static const _boxName = 'schedule';
+  /// Telefondaki kopya verilmezse kendisi oluşturur (uygulamada hep böyle).
+  HiveFirestoreScheduleRepository({ScheduleLocalStore? localStore})
+      : _local = localStore ?? ScheduleLocalStore();
 
+  final ScheduleLocalStore _local; // Hive kısmı (ayrı sınıf, testi var)
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
 
@@ -23,9 +26,6 @@ class HiveFirestoreScheduleRepository implements ScheduleRepository {
   CollectionReference<Map<String, dynamic>> _courses(String uid) =>
       _db.collection('users').doc(uid).collection('courses');
 
-  /// Hive kutusu ilk kullanımda açılır (main.dart'a dokunmamak için).
-  Future<Box> _box() => Hive.openBox(_boxName);
-
   @override
   Future<List<CourseSlot>> getSchedule() async {
     final uid = _uid;
@@ -33,11 +33,11 @@ class HiveFirestoreScheduleRepository implements ScheduleRepository {
       // 1) Firestore'dan oku, telefondaki kopyayı güncelle.
       final snap = await _courses(uid).get();
       final slots = snap.docs.map((d) => CourseSlot.fromJson(d.data())).toList();
-      await _saveLocal(uid, slots);
+      await _local.save(uid, slots);
       return slots;
     } catch (_) {
       // 2) İnternet yoksa (ya da Firestore hata verirse) Hive'daki kopyayı döndür.
-      return _readLocal(uid);
+      return _local.read(uid);
     }
   }
 
@@ -45,7 +45,7 @@ class HiveFirestoreScheduleRepository implements ScheduleRepository {
   Future<void> saveSchedule(List<CourseSlot> slots) async {
     final uid = _uid;
     // Önce telefona yaz: internet gitse bile program kaybolmaz.
-    await _saveLocal(uid, slots);
+    await _local.save(uid, slots);
 
     // Sonra Firestore: eski dersleri sil, yenilerini yaz. Batch = hepsi birden
     // ya kaydedilir ya hiçbiri (yarım program kalmaz).
@@ -58,19 +58,5 @@ class HiveFirestoreScheduleRepository implements ScheduleRepository {
       batch.set(_courses(uid).doc('${s.day}-${s.startHour}'), s.toJson());
     }
     await batch.commit();
-  }
-
-  Future<void> _saveLocal(String uid, List<CourseSlot> slots) async {
-    final box = await _box();
-    await box.put(uid, slots.map((s) => s.toJson()).toList());
-  }
-
-  Future<List<CourseSlot>> _readLocal(String uid) async {
-    final box = await _box();
-    final raw = box.get(uid) as List? ?? const [];
-    // Hive Map'leri Map<dynamic, dynamic> olarak verir; modele uygun hale getiriyoruz.
-    return raw
-        .map((m) => CourseSlot.fromJson(Map<String, dynamic>.from(m as Map)))
-        .toList();
   }
 }
