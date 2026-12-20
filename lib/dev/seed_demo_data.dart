@@ -77,6 +77,15 @@ List<Event> _events() {
     e('evt-flutter-workshop', 'Flutter Workshop',
         'İlk Flutter uygulamanı 75 dakikada yaz. Bilgisayarını getir.',
         'yazilim', 1, [12, 15], [13, 30], 'KMF B-201', ['Teknoloji'], 40, 34),
+    // Sunum günü (seed sunumdan 1 gün önce çalıştırılınca "Bugün") için iki etkinlik daha:
+    // biri boş saate uyuyor, biri dersle kısmen çakışıyor ve açık hava (hava durumu görünsün).
+    e('evt-staj-atolyesi', 'Staj Başvuru Atölyesi',
+        'CV ve staj başvurusu için ipuçları, sonunda kısa soru-cevap.',
+        'isletme', 1, [13, 30], [14, 45], 'KMF B-104', ['Kariyer'], 60, 22),
+    e('evt-teleskop-gozlemi', 'Gün Batımı Teleskop Gözlemi',
+        'Kampüs çimlerinde teleskopla güneş batarken gözlem. Hava kapalıysa iptal.',
+        'astronomi', 1, [16, 0], [17, 30], 'Davutpaşa Çim Alan', ['Bilim', 'Doğa'], 30, 11,
+        outdoor: true),
     e('evt-gomulu-sistemler', 'Gömülü Sistemler Atölyesi',
         'Arduino ile sensör okuma ve basit bir otomasyon projesi.',
         'ieee', 2, [12, 15], [13, 45], 'EEF Laboratuvar 3', ['Teknoloji', 'Bilim'], 35, 21),
