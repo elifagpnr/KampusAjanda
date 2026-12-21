@@ -47,9 +47,15 @@ const _clubs = {
 };
 
 /// Bugünden [days] gün sonra, saat [h]:[m]. Böylece veri her çalıştırmada güncel olur.
+/// Video / sunum için kaydırma (varsayılan 0):
+///   --dart-define=SEED_DAY_SHIFT=-1  → "yarın"ki etkinlikler bugüne gelir
+///   --dart-define=SEED_HOUR_SHIFT=4  → bütün etkinlikler 4 saat ileri kayar
+const _dayShift = int.fromEnvironment('SEED_DAY_SHIFT');
+const _hourShift = int.fromEnvironment('SEED_HOUR_SHIFT');
+
 DateTime _at(int days, int h, [int m = 0]) {
   final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day + days, h, m);
+  return DateTime(now.year, now.month, now.day + days + _dayShift, h + _hourShift, m);
 }
 
 /// Etkinlikler. Etiketler ekran 4'teki ilgi alanlarıyla birebir aynı yazılmalı.
