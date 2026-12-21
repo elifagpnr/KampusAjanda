@@ -2,7 +2,16 @@
 
 A Flutter app that brings all YTU campus events together in one place, helps students never miss them, and recommends events based on their free time and interests.
 
+**GitHub:** https://github.com/elifagpnr/KampusAjanda
+
 **Course:** MTM4681 Mobile Application Development · **Submission:** Final · **Team:** 8
+
+## Download and demo
+| | Link |
+|---|---|
+| APK (Android 7.0+) | [release/app-release.apk](release/app-release.apk) |
+| Demo video (~5 min) | [Watch](DEMO_VIDEO_LINKI) |
+| Backup video (~2 min) | [Watch](YEDEK_VIDEO_LINKI) |
 
 ## About the project
 **Problem:** Campus events are announced on many channels (Instagram, WhatsApp groups, posters), and none of them knows a student's timetable. In our survey of 14 YTU students, 13 had missed at least one event in the last month, and 64% said class conflicts were the main reason.
@@ -14,6 +23,7 @@ A Flutter app that brings all YTU campus events together in one place, helps stu
 - Sign up and log in with a YTU e-mail (`@std.yildiz.edu.tr`)
 - Choose at least 3 interests and enter the weekly class timetable (onboarding)
 - **For You:** events ranked by free time and interests, with a match score and the reason for each recommendation
+- Search events by title and see recently added events; pull down to refresh
 - Event detail, join / leave, and weather forecast for outdoor events
 - Reminder notification before a joined event (1 day by default, can be changed in Profile)
 - **My Calendar:** classes and joined events together
@@ -52,11 +62,11 @@ Time has the biggest weight because in our survey 64% of students said class con
 | State management | flutter_riverpod 2.6 |
 | Navigation | go_router 17 (separate student and club shells) |
 | Remote database and login | Firebase Authentication, Cloud Firestore |
-| Local database | Hive (class timetable is kept on the phone and works offline) |
+| Local database | Hive (class timetable is kept on the phone and works offline; covered by unit tests) |
 | API / JSON | Open-Meteo weather API with `http` |
 | Notifications | flutter_local_notifications + timezone (Europe/Istanbul) |
 | Connectivity | connectivity_plus |
-| UI | Material 3, Google Fonts (Inter), Hero and animated transitions |
+| UI | Material 3, Google Fonts (Inter), Hero and animated transitions (turned off when the phone's "remove animations" setting is on), pull to refresh |
 
 ## Setup
 **Requirements:** Flutter 3.50.1 (stable), Android Studio with an Android emulator or an Android phone (Android 7.0 / API 24 or newer), Java 17.
@@ -73,6 +83,18 @@ flutter run
 - To build the APK: `flutter build apk --release`. The file is created in `build/app/outputs/flutter-apk/app-release.apk`.
 - To test the reminder quickly during a demo: `flutter run --dart-define=DEMO_REMINDER_SECONDS=10` (the notification arrives 10 seconds after joining an event).
 
+## Tests
+Run all tests with `flutter test`. 27 tests in 6 files, all passing:
+
+| File | What it checks |
+|---|---|
+| `matching_service_test.dart` | match score: time conflicts, interest and popularity parts |
+| `schedule_local_store_test.dart` | Hive: save / read / delete timetable, two users do not mix, empty result |
+| `calendar_test.dart` | week start, calendar cells (class / event / both / empty), "time until" texts |
+| `event_form_validators_test.dart` | create-event form rules (title, capacity, tags, dates) |
+| `for_you_search_test.dart` | search ignores upper/lower case and Turkish letters, "recently added" order |
+| `widgets_test.dart` | event card, match badge, offline banner |
+
 ## How data is stored
 | Firestore collection | Content |
 |---|---|
@@ -84,9 +106,24 @@ flutter run
 | `clubCodes` | one-time activation codes from SKS |
 
 ## Screens
-<table><tr><td align="center"><img src="docs/screens/mockup/06-sana%20uygun-mockup.png" width="180"><br><sub>For You (home)</sub></td><td align="center"><img src="docs/screens/mockup/07.1-acik%20hava%20etkinlik%20detayi-mockup.png" width="180"><br><sub>Event detail (outdoor)</sub></td><td align="center"><img src="docs/screens/mockup/08-takvimim-mockup.png" width="180"><br><sub>Calendar</sub></td><td align="center"><img src="docs/screens/mockup/10-kul%C3%BCp%20paneli-mockup.png" width="180"><br><sub>Club panel</sub></td></tr></table>
+<table>
+<tr>
+<td align="center"><img src="docs/screens/app/01-welcome.png" width="180"><br><sub>Welcome</sub></td>
+<td align="center"><img src="docs/screens/app/05-schedule.png" width="180"><br><sub>Weekly timetable</sub></td>
+<td align="center"><img src="docs/screens/app/06-for-you.png" width="180"><br><sub>For You (home)</sub></td>
+<td align="center"><img src="docs/screens/app/07-event-detail.png" width="180"><br><sub>Event detail + weather</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screens/app/08-calendar.png" width="180"><br><sub>My Calendar</sub></td>
+<td align="center"><img src="docs/screens/app/09-profile.png" width="180"><br><sub>Profile</sub></td>
+<td align="center"><img src="docs/screens/app/10-club-panel.png" width="180"><br><sub>Club panel</sub></td>
+<td align="center"><img src="docs/screens/app/06-offline.png" width="180"><br><sub>Offline banner</sub></td>
+</tr>
+</table>
 
-These are the design mockups. Screenshots of the finished app, the APK and the demo video will be added before the final presentation.
+<img src="docs/screens/app/13-tablet.png" width="560"><br><sub>Phone turned sideways (same layout as tablet):</sub>
+
+Screenshots are taken from the finished app on an Android phone. Design mockups are in [docs/screens/mockup](docs/screens/mockup).
 
 ## Team
 | Name | Student ID | GitHub | Role | Code |
@@ -122,7 +159,7 @@ lib/
 │   ├── profile/           screen 9
 │   └── club/              screens 9.1, 10, 10.1, 11, 12
 └── dev/                   test apps for development (not in the APK)
-test/                      unit tests (matching algorithm, calendar, event form)
+test/                      unit and widget tests (matching, Hive timetable, calendar, event form, search, widgets)
 assets/images/             campus photo
 docs/                      milestone PDFs, wireframes, mockups, survey
 ```
