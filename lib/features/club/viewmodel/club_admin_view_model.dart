@@ -36,7 +36,8 @@ final clubAdminsProvider = FutureProvider.autoDispose.family<List<UserProfile>, 
   (ref, clubId) async {
     final club = await ref.watch(clubProvider(clubId).future);
     if (club == null) return const [];
-    final users = await ref.watch(clubRepositoryProvider).getUsers(club.adminUids);
+    // Kopya liste: getUsers boş listeyi değiştirilemez (const) döndürüyor, sort hata veriyordu.
+    final users = [...await ref.watch(clubRepositoryProvider).getUsers(club.adminUids)];
     // Başkan en üstte
     users.sort((a, b) => a.uid == club.presidentUid ? -1 : (b.uid == club.presidentUid ? 1 : 0));
     return users;

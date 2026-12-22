@@ -54,6 +54,11 @@ final clubPanelProvider = Provider<AsyncValue<ClubPanelData?>>((ref) {
   }
   if (!club.hasValue || !events.hasValue) return const AsyncLoading();
   if (club.value == null) return const AsyncData(null); // kulüp belgesi silinmişse
+  // Profilde kulüp yazıyor ama kulübün yetkili listesinde yoksa (ör. demo verisi
+  // sıfırlandıysa ya da başka bir yetkili çıkardıysa) panel açılmasın.
+  if (!club.value!.adminUids.contains(ref.watch(currentUidProvider).valueOrNull)) {
+    return const AsyncData(null);
+  }
 
   final now = DateTime.now();
   final all = events.value!;
