@@ -9,9 +9,8 @@ A Flutter app that brings all YTU campus events together in one place, helps stu
 ## Download and demo
 | | Link |
 |---|---|
-| APK (Android 7.0+) | [release/app-release.apk](release/app-release.apk) |
-| Demo video (~5 min) | [Watch](DEMO_VIDEO_LINKI) |
-| Backup video (~2 min) | [Watch](YEDEK_VIDEO_LINKI) |
+| APK (Android 7.0+) | [Download from Releases](https://github.com/elifagpnr/KampusAjanda/releases/tag/v1.0.0) |
+| Demo video (~5 min) | [Watch on YouTube](https://youtu.be/0qJkNXAIKxI) |
 
 ## About the project
 **Problem:** Campus events are announced on many channels (Instagram, WhatsApp groups, posters), and none of them knows a student's timetable. In our survey of 14 YTU students, 13 had missed at least one event in the last month, and 64% said class conflicts were the main reason.
@@ -32,8 +31,8 @@ A Flutter app that brings all YTU campus events together in one place, helps stu
 
 **Club side**
 - A club admin activates the club panel with a one-time code from SKS (no shared password)
-- Create, edit and cancel events, see the participants
-- Manage up to 3 admins (hand over the club to new admins)
+- Create, edit and cancel events, see the number of participants
+- Manage up to 3 admins (add by e-mail, remove; the first admin is the president)
 
 **Responsive design:** on a tablet or a phone turned sideways, the menu moves to the left and For You shows the list and the event detail side by side.
 
@@ -65,6 +64,7 @@ Time has the biggest weight because in our survey 64% of students said class con
 | Local database | Hive (class timetable is kept on the phone and works offline; covered by unit tests) |
 | API / JSON | Open-Meteo weather API with `http` |
 | Notifications | flutter_local_notifications + timezone (Europe/Istanbul) |
+| Security | Firestore security rules (`firestore.rules`): users can only change their own data, only club admins can create and edit events, attendee count changes by ±1 only |
 | Connectivity | connectivity_plus |
 | UI | Material 3, Google Fonts (Inter), Hero and animated transitions (turned off when the phone's "remove animations" setting is on), pull to refresh |
 
@@ -105,6 +105,14 @@ Run all tests with `flutter test`. 27 tests in 6 files, all passing:
 | `clubs` | club name and admins (max 3) |
 | `clubCodes` | one-time activation codes from SKS |
 
+## Known limitations
+- No poster upload: Firebase Storage needs the paid plan, so events show the first letter of the title instead.
+- Estimated reach (create event screen) only counts students with matching interests, not their free time.
+- The school e-mail is not verified at sign-up.
+- The password reset e-mail may land in the spam folder of school accounts.
+- Joining an event needs an internet connection (offline: reading works, writing does not).
+- Demo account details are given in the submission note, not in this repository.
+
 ## Screens
 <table>
 <tr>
@@ -121,7 +129,7 @@ Run all tests with `flutter test`. 27 tests in 6 files, all passing:
 </tr>
 </table>
 
-<img src="docs/screens/app/13-tablet.png" width="560"><br><sub>Phone turned sideways (same layout as tablet):</sub>
+<img src="docs/screens/app/13-tablet.png" width="560"><br><sub>Phone turned sideways (same layout as tablet): menu on the left, list and detail side by side</sub>
 
 Screenshots are taken from the finished app on an Android phone. Design mockups are in [docs/screens/mockup](docs/screens/mockup).
 
