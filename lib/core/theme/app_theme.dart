@@ -80,6 +80,9 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Uzun hata mesajları ("Sadece @std.yildiz.edu.tr adresleri kabul edilir.")
+        // dar ekranlarda "..." ile kesilmesin, gerekirse 2. satıra insin.
+        errorMaxLines: 2,
         filled: true,
         fillColor: AppColors.card,
         border: OutlineInputBorder(
