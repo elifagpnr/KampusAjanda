@@ -10,7 +10,7 @@ A Flutter app that brings all YTU campus events together in one place, helps stu
 | | Link |
 |---|---|
 | APK (Android 7.0+) | [Download from Releases](https://github.com/elifagpnr/KampusAjanda/releases/tag/v1.0.0) |
-| Demo video (~5 min) | [Watch on YouTube](https://youtu.be/0qJkNXAIKxI) |
+| Demo video (~5 min) | [Watch on Google Drive](https://drive.google.com/file/d/1un-5JSmAtMeBbqGSq-kJfI8auIncXbE5/view) |
 
 ## About the project
 **Problem:** Campus events are announced on many channels (Instagram, WhatsApp groups, posters), and none of them knows a student's timetable. In our survey of 14 YTU students, 13 had missed at least one event in the last month, and 64% said class conflicts were the main reason.
